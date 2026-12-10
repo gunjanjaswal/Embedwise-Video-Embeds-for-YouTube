@@ -148,7 +148,6 @@ class AEVF_Processor {
 			'order'                  => 'DESC',
 			'no_found_rows'          => true,
 			'update_post_term_cache' => false,
-			'suppress_filters'       => true,
 		);
 		$cats = (array) AEVF_Settings::get( 'categories' );
 		if ( ! empty( $cats ) ) {
