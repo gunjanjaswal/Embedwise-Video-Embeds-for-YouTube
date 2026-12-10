@@ -5,7 +5,6 @@
  * Description:       Finds relevant, safe YouTube videos for each post from its title and places them evenly through the article. Bulk add or remove, category targeting and daily checks for removed videos.
  * Version:           1.0.0
  * Requires at least: 6.5
- * Tested up to:      7.2
  * Requires PHP:      7.4
  * Author:            Gunjan Jaswal
  * Author URI:        https://www.gunjanjaswal.me
