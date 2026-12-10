@@ -1,0 +1,341 @@
+<p align="center">
+  <img src=".wordpress-org/banner-772x250.png" alt="AutoEmbed VideoForge for YouTube" width="772">
+</p>
+
+<h1 align="center">AutoEmbed VideoForge for YouTube</h1>
+
+<p align="center">
+  <strong>Relevant, safe YouTube videos placed through every article, picked automatically from the post title.</strong><br>
+  Readers get something to watch right where they'd leave, so they stay longer.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/WordPress-6.5%2B-21759B?logo=wordpress&logoColor=white" alt="WordPress 6.5+">
+  <img src="https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php&logoColor=white" alt="PHP 7.4+">
+  <img src="https://img.shields.io/badge/Tested%20up%20to-7.2-21759B?logo=wordpress&logoColor=white" alt="Tested up to 7.2">
+  <img src="https://img.shields.io/badge/License-GPLv2%2B-3DA639?logo=gnu&logoColor=white" alt="License GPLv2+">
+  <img src="https://img.shields.io/badge/version-1.0.0-e11d48" alt="Version 1.0.0">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/YouTube%20Data%20API-v3-e11d48?logo=youtube&logoColor=white" alt="YouTube Data API v3">
+  <img src="https://img.shields.io/badge/safe%20search-strict%2C%20always-2EA043" alt="Strict safe search, always">
+  <img src="https://img.shields.io/badge/quota-stays%20in%20the%20free%20tier-2EA043" alt="Stays in the free quota">
+  <img src="https://img.shields.io/badge/post%20content-never%20modified-2EA043" alt="Post content never modified">
+  <img src="https://img.shields.io/badge/player-click%20to%20load-f97316" alt="Click-to-load player">
+  <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
+  <a href="https://ko-fi.com/gunjanjaswal"><img src="https://img.shields.io/badge/Support-Ko--fi-FF5E5B?logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+</p>
+
+---
+
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#features-at-a-glance">Features</a> ·
+  <a href="#how-videos-are-picked">Smart picks</a> ·
+  <a href="#where-videos-go">Placement</a> ·
+  <a href="#safety">Safety</a> ·
+  <a href="#staying-inside-the-free-quota">Quota</a> ·
+  <a href="#installation">Install</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+## What it does
+
+Write a post called **"GTA 6: Everything We Know About the Release Date"** with three videos per post, and VideoForge will:
+
+1. Turn the title into search keywords: `gta 6 release date`.
+2. Work out that it's a gaming topic from what YouTube returns.
+3. Put **Rockstar's official trailer** in the first slot, even though its title says "Grand Theft Auto VI", not "GTA 6".
+4. Fill the other two slots with the **most-watched GTA 6 gameplay videos** from popular creators.
+5. Space all three evenly through the article, between paragraphs.
+
+It does the same for every other topic. A recipe post gets the most relevant cooking video first, then the most-watched ones. A music post leads with the official video.
+
+Nothing is written into your post content. Videos are stored separately and added when the post is shown, so you can remove every one of them with a single click.
+
+## What makes it different
+
+| | VideoForge | Typical auto-embed plugins |
+|---|---|---|
+| First video | Official trailer or official video | Whatever ranks first |
+| Other videos | Most-watched relevant videos, gameplay for games | Random or first results |
+| Adult content | Strict safe search, age-restricted excluded, blocked word list | Often unchecked |
+| Deleted videos | Found daily and replaced | Left as broken embeds |
+| Existing YouTube in the post | Detected, counted, never duplicated | Added again |
+| Removing videos | One click, nothing left behind | Edit every post by hand |
+| API quota | Budget, cache and a reserve for new posts | Runs out mid-afternoon |
+| Page speed | Thumbnail first, YouTube loads on click | Full player on every load |
+
+## Features at a glance
+
+**Smart picks**
+- 🎬 Official trailer or official video first, found by views, not by guessing titles
+- 🔥 Most-watched relevant videos for the remaining slots
+- 🎮 Gameplay from popular creators for gaming posts
+- 🔑 Keywords from the title, or your Yoast SEO / Rank Math focus keyword
+- ✏️ Your own search keywords per post, from the editor sidebar
+- 🚫 Never the same video twice in one post
+
+**Placement**
+- 🔢 1 to 5 videos per post
+- 📏 Fewer videos on short posts (words-per-video setting)
+- ⚖️ Spread evenly between top-level paragraphs, never inside lists, tables or quotes
+- 🧩 YouTube videos you added yourself count toward the limit
+
+**Bulk and automation**
+- ⚡ Add videos to every matching post with a live progress screen
+- 🧹 Remove every plugin video from every post in one click
+- ☑️ Add or remove for selected posts from the Posts list
+- 🆕 New posts get videos automatically when published
+- 🗂️ Limit to chosen categories, or leave it on everywhere
+- 🔁 Daily check that drops and replaces deleted videos
+
+**Safety and speed**
+- 🛡️ Strict safe search on every request
+- 🔞 Age-restricted videos always excluded
+- 📝 Built-in blocked word list plus your own
+- 🚀 Click-to-load player from youtube-nocookie.com
+
+## How videos are picked
+
+```mermaid
+flowchart LR
+    A[Post title] --> B[Keywords<br/>filler words removed]
+    B --> C[YouTube search<br/>strict safe search]
+    C --> D[Video details<br/>views, duration, rating]
+    D --> E{Safe and<br/>on topic?}
+    E -- no --> X[Skipped]
+    E -- yes --> F{Topic}
+    F -- Gaming / Film --> G[Slot 1: most-watched trailer]
+    F -- Music --> H[Slot 1: official video]
+    F -- Anything else --> I[Slot 1: top relevant result]
+    G --> J[Other slots: most-watched gameplay]
+    H --> K[Other slots: most-watched relevant]
+    I --> K
+    style A fill:#1e293b,color:#fff,stroke:#334155
+    style G fill:#e11d48,color:#fff,stroke:#be123c
+    style H fill:#e11d48,color:#fff,stroke:#be123c
+    style I fill:#e11d48,color:#fff,stroke:#be123c
+    style J fill:#f97316,color:#fff,stroke:#ea580c
+    style K fill:#f97316,color:#fff,stroke:#ea580c
+    style X fill:#64748b,color:#fff,stroke:#475569
+```
+
+**Keywords.** The title is lowercased, years and filler words (`the`, `everything`, `best`, `guide`, `review` and so on) are dropped, and anything after ` | Site name` is cut off. If the post has a Yoast SEO or Rank Math focus keyword, that's used instead. You can also type keywords for any post.
+
+**Topic.** VideoForge looks at the YouTube category of the top results. Mostly Gaming means a gaming post, Music means a music post, Film & Animation or Trailers means a film post.
+
+**On topic.** A video is used only if its title contains at least half of the keywords, or YouTube ranked it in its top five *and* it's in the same category as most results. That second rule is what lets "Grand Theft Auto VI Trailer 1" count for "GTA 6", while a viral video from a different topic stays out.
+
+**Slot 1.** For games and films, it's the most-watched video with "trailer" in the title. Studios rarely put "official" in trailer titles, but the real trailer always has far more views than re-uploads and reactions. For music, it's the most-watched video with "official" in the title. For everything else, it's YouTube's top relevant result.
+
+**The other slots.** Gaming posts get a second search for `<keywords> gameplay`, and the most-watched results fill the remaining slots. Other topics use the most-watched on-topic videos from the first search.
+
+## Where videos go
+
+VideoForge only places videos between **top-level paragraphs**. Paragraphs inside lists, tables, quotes, figures and other containers are ignored, so a video never lands in the middle of a list.
+
+| Article | Words per video = 300 | Videos per post = 3 | Videos added |
+|---|---|---|---|
+| 250 words | needs 300 for one video | | **0** |
+| 700 words | room for 2 | | **2** |
+| 1,500 words | room for 5 | capped at 3 | **3** |
+| 1,500 words with 1 YouTube video already | | 3 minus the 1 already there | **2** |
+
+Videos are spread evenly. With two videos in a six-paragraph post they go after paragraphs 2 and 4. A video is never placed after the last paragraph.
+
+## Safety
+
+No adult or explicit content is the rule, and it's enforced in layers:
+
+1. **Strict safe search** on every YouTube search.
+2. **Age-restricted videos excluded** (`ytAgeRestricted`), checked on the video details, not just the search.
+3. **Built-in blocked words** checked against each video's title, description and tags.
+4. **Your own blocked words**, one per line in Settings.
+5. **Per-post removal.** Remove a video in the editor sidebar and it's never picked for that post again.
+
+Shorts, live and upcoming streams, private, unlisted, unprocessed and non-embeddable videos are skipped too, as are videos over four hours.
+
+## Removed-video checks
+
+Once a day, VideoForge rechecks videos it picked more than a week ago, 50 videos per API call (1 unit each). Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+
+## Staying inside the free quota
+
+The YouTube Data API is free. The default quota is **10,000 units a day**.
+
+| Call | Cost |
+|---|---|
+| Search | 100 units |
+| Video details (up to 50 videos) | 1 unit |
+| A gaming post (search + gameplay search + details) | about 202 units |
+| Most other posts (one search + details) | about 101 units |
+| Daily recheck of 200 posts | about 10 units |
+
+How VideoForge keeps within it:
+
+- **Daily budget** (9,000 by default): the plugin never spends more than this, leaving headroom below Google's limit.
+- **Reserve for new posts** (1,500 by default): bulk runs on old posts stop when only the reserve is left, so posts you publish today still get videos.
+- **Search cache:** identical searches are reused for a week at no cost.
+- **Pacific Time reset:** when the budget is spent, bulk runs pause and carry on after midnight Pacific Time, when Google resets the quota.
+- **No wasted calls:** posts that are too short, already have enough YouTube videos, or are switched off are skipped without any API call.
+
+With the defaults, a bulk run gets through roughly 35 to 75 old posts a day and keeps going every day until it's finished.
+
+## Screens
+
+<p align="center">
+  <img src=".wordpress-org/screenshot-1.png" alt="VideoForge dashboard with live counts, quota bar and bulk buttons" width="860">
+</p>
+
+VideoForge gets its own **VideoForge** menu in wp-admin, with four tabs:
+
+- **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), today's quota bar, and the Add, Stop and Remove buttons.
+- **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, daily budget, new-post reserve and blocked words.
+- **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of what each call costs.
+- **About & support:** author details, links and Ko-fi.
+
+**Editor sidebar (VideoForge box):** the picked videos with thumbnails, a remove button for each, your own search keywords, "Find videos now", and a switch to turn videos off for that post.
+
+**Posts list:** "Add YouTube videos" and "Remove YouTube videos (VideoForge)" bulk actions.
+
+## Installation
+
+### From your WordPress dashboard
+
+1. Go to **Plugins > Add New** and search for **AutoEmbed VideoForge**.
+2. Click **Install**, then **Activate**.
+
+### Manual upload
+
+1. Download the latest release ZIP from the [Releases page](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/releases).
+2. Go to **Plugins > Add New > Upload Plugin**, choose the ZIP and activate it.
+
+### Get a free YouTube API key
+
+The plugin's **VideoForge > API key guide** tab walks through this with a button for each step. In short:
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project.
+2. Go to **APIs & Services > Library**, find **YouTube Data API v3** and click **Enable**.
+3. Go to **APIs & Services > Credentials > Create credentials > API key**.
+4. Optional but recommended: restrict the key to the YouTube Data API v3.
+5. Paste the key into **VideoForge > Settings**, save, and click **Test saved key**.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| YouTube API key | (empty) | Your free API key. It's never shown again after saving. Leave the field blank to keep it. |
+| Videos per post | 2 | 1 to 5. Includes YouTube videos already in the post. |
+| Words per video | 300 | One video per this many words, so short posts get fewer. |
+| Categories | All | Tick categories to limit videos to them. None ticked means every category. |
+| New posts | On | Add videos automatically when a post is first published. |
+| Lightweight player | On | Show the thumbnail and load YouTube only on click. |
+| Show caption | On | Video title and channel under each video. |
+| Daily quota budget | 9,000 | Most units the plugin uses per day. |
+| Keep for new posts | 1,500 | Units bulk runs on old posts never touch. |
+| Blocked words | (empty) | Extra words that rule a video out. Adult terms are always blocked. |
+
+## For developers
+
+Post meta used per post:
+
+| Meta key | Meaning |
+|---|---|
+| `_aevf_videos` | Picked videos: ID, title, channel, category, views, duration |
+| `_aevf_status` | `queued`, `done`, `existing`, `short`, `none`, `refill` or `error` |
+| `_aevf_checked` | When the videos were last picked or rechecked |
+| `_aevf_excluded` | Videos removed by hand, never picked again for this post |
+| `_aevf_disabled` | Videos switched off for this post |
+| `_aevf_keywords` | Custom search keywords |
+
+Front-end markup is a `<figure class="aevf-video">` with a 16:9 `.aevf-frame`, so it's easy to restyle from your theme.
+
+## FAQ
+
+<details>
+<summary><strong>Is the YouTube API really free?</strong></summary>
+
+Yes. You need a Google Cloud project with YouTube Data API v3 enabled, but no billing account. If 10,000 units a day isn't enough, Google has a free quota increase request.
+</details>
+
+<details>
+<summary><strong>Does it edit my posts?</strong></summary>
+
+No. Videos are stored as post meta and added when the post is displayed. Deactivate the plugin or click "Remove videos from all posts" and they're gone, with nothing to clean up.
+</details>
+
+<details>
+<summary><strong>Can adult videos appear?</strong></summary>
+
+It's blocked at several levels: strict safe search, age-restricted videos excluded, built-in and custom blocked words. If anything unsuitable ever appears, remove it from the post in the editor sidebar and it won't be picked for that post again.
+</details>
+
+<details>
+<summary><strong>What if a video gets deleted from YouTube?</strong></summary>
+
+The daily check finds it, removes it and finds a replacement automatically.
+</details>
+
+<details>
+<summary><strong>My post already has a YouTube video. Will it be added again?</strong></summary>
+
+No. Links, embeds, Shorts links and embed blocks are all detected. They count toward your per-post number and are never duplicated.
+</details>
+
+<details>
+<summary><strong>Will a bulk run on 5,000 old posts use up my quota?</strong></summary>
+
+No. It stops at your daily budget, keeps the new-post reserve untouched, and continues the next day until it's done.
+</details>
+
+<details>
+<summary><strong>Does it slow pages down?</strong></summary>
+
+No. Searches never run while a visitor is waiting, and the lightweight player loads only a thumbnail until someone clicks play.
+</details>
+
+## External services
+
+VideoForge uses Google services to find and show videos:
+
+- **YouTube Data API v3** (googleapis.com), called from your server with your API key and the search keywords. No visitor data is sent.
+- **YouTube thumbnails and player** (i.ytimg.com, youtube-nocookie.com), loaded by the visitor's browser.
+
+See the [YouTube Terms of Service](https://www.youtube.com/t/terms), the [YouTube API Services Terms](https://developers.google.com/youtube/terms/api-services-terms-of-service) and the [Google Privacy Policy](https://policies.google.com/privacy).
+
+## Roadmap
+
+- Custom post types alongside posts
+- Choose the exact position of the first video
+- A short list of picks to approve before they go live
+
+Ideas welcome in [Issues](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/issues).
+
+## Contributing
+
+Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPress coding standards, and escape all output.
+
+## Changelog
+
+### 1.0.0
+- First release.
+
+## Support
+
+If VideoForge saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/gunjanjaswal). Bugs and questions go in [Issues](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/issues).
+
+## Author
+
+**Gunjan Jaswal**
+- Website: [gunjanjaswal.me](https://www.gunjanjaswal.me)
+- Email: [hello@gunjanjaswal.me](mailto:hello@gunjanjaswal.me)
+- GitHub: [@gunjanjaswal](https://github.com/gunjanjaswal)
+
+## License
+
+GPLv2 or later. See [LICENSE](https://www.gnu.org/licenses/gpl-2.0.html).
+
+YouTube is a trademark of Google LLC. This plugin is not affiliated with or endorsed by Google or YouTube.
