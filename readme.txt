@@ -61,6 +61,10 @@ VideoForge has its own menu in the dashboard with four tabs: a Dashboard with li
 
 The lightweight player shows the video thumbnail and only loads YouTube when a visitor clicks play. Videos load from youtube-nocookie.com. You can switch to the standard player if you prefer.
 
+= Not affiliated with YouTube =
+
+VideoForge is an independent plugin. YouTube is a trademark of Google LLC, and this plugin is not affiliated with or endorsed by Google or YouTube.
+
 == External services ==
 
 This plugin connects to services run by Google to find and show videos.
