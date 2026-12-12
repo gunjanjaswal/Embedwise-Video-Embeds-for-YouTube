@@ -1,8 +1,8 @@
 <p align="center">
-  <img src=".wordpress-org/banner-772x250.png" alt="AutoEmbed VideoForge for YouTube" width="772">
+  <img src=".wordpress-org/banner-772x250.png" alt="VideoForge Automatic Embeds for YouTube" width="772">
 </p>
 
-<h1 align="center">AutoEmbed VideoForge for YouTube</h1>
+<h1 align="center">VideoForge Automatic Embeds for YouTube</h1>
 
 <p align="center">
   <strong>Relevant, safe YouTube videos placed through every article, picked automatically from the post title.</strong><br>
@@ -205,12 +205,12 @@ VideoForge gets its own **VideoForge** menu in wp-admin, with four tabs:
 
 ### From your WordPress dashboard
 
-1. Go to **Plugins > Add New** and search for **AutoEmbed VideoForge**.
+1. Go to **Plugins > Add New** and search for **VideoForge Automatic Embeds**.
 2. Click **Install**, then **Activate**.
 
 ### Manual upload
 
-1. Download the latest release ZIP from the [Releases page](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/releases).
+1. Download the latest release ZIP from the [Releases page](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/releases).
 2. Go to **Plugins > Add New > Upload Plugin**, choose the ZIP and activate it.
 
 ### Get a free YouTube API key
@@ -312,7 +312,7 @@ See the [YouTube Terms of Service](https://www.youtube.com/t/terms), the [YouTub
 - Choose the exact position of the first video
 - A short list of picks to approve before they go live
 
-Ideas welcome in [Issues](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/issues).
+Ideas welcome in [Issues](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/issues).
 
 ## Contributing
 
@@ -325,7 +325,7 @@ Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPre
 
 ## Support
 
-If VideoForge saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/gunjanjaswal). Bugs and questions go in [Issues](https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube/issues).
+If VideoForge saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/gunjanjaswal). Bugs and questions go in [Issues](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/issues).
 
 ## Author
 

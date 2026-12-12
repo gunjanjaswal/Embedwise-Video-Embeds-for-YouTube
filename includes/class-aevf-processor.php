@@ -47,7 +47,7 @@ class AEVF_Processor {
 	public static function schedules( $schedules ) {
 		$schedules['aevf_five_minutes'] = array(
 			'interval' => 5 * MINUTE_IN_SECONDS,
-			'display'  => __( 'Every five minutes (VideoForge)', 'autoembed-videoforge-for-youtube' ),
+			'display'  => __( 'Every five minutes (VideoForge)', 'videoforge-automatic-embeds-for-youtube' ),
 		);
 		return $schedules;
 	}
@@ -121,10 +121,10 @@ class AEVF_Processor {
 		// starve today's new articles. Bulk work picks up again after the daily reset.
 		$reserve = $is_bulk ? (int) AEVF_Settings::get( 'new_reserve' ) : 0;
 		if ( $is_bulk && AEVF_YouTube::quota_left() < $reserve + self::POST_COST ) {
-			return new WP_Error( 'aevf_quota', __( 'Today\'s bulk allowance is used up (the rest is kept for new posts). The bulk run continues after midnight Pacific Time.', 'autoembed-videoforge-for-youtube' ) );
+			return new WP_Error( 'aevf_quota', __( 'Today\'s bulk allowance is used up (the rest is kept for new posts). The bulk run continues after midnight Pacific Time.', 'videoforge-automatic-embeds-for-youtube' ) );
 		}
 		if ( AEVF_YouTube::quota_left() < AEVF_YouTube::SEARCH_COST + AEVF_YouTube::VIDEOS_COST ) {
-			return new WP_Error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'autoembed-videoforge-for-youtube' ) );
+			return new WP_Error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'videoforge-automatic-embeds-for-youtube' ) );
 		}
 		$result = self::process_post( $ids[0] );
 		if ( is_wp_error( $result ) && 'aevf_quota' !== $result->get_error_code() ) {

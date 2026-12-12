@@ -1,4 +1,4 @@
-/* AutoEmbed VideoForge admin */
+/* VideoForge admin */
 .aevf-wrap {
 	--aevf-navy: #0f172a;
 	--aevf-navy-2: #1e293b;
@@ -54,6 +54,13 @@
 
 .aevf-hero-title > span:first-child {
 	color: var(--aevf-rose-2);
+}
+
+.aevf-hero-for {
+	margin-left: 4px;
+	font-size: 15px;
+	font-weight: 500;
+	color: #aeb7d4;
 }
 
 .aevf-pill {

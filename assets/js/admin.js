@@ -1,4 +1,4 @@
-/* AutoEmbed VideoForge admin: bulk progress and the per-post box. */
+/* VideoForge admin: bulk progress and the per-post box. */
 ( function () {
 	'use strict';
 

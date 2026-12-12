@@ -1,4 +1,4 @@
-/* AutoEmbed VideoForge: swap the thumbnail for the YouTube player on click. */
+/* VideoForge: swap the thumbnail for the YouTube player on click. */
 ( function () {
 	'use strict';
 

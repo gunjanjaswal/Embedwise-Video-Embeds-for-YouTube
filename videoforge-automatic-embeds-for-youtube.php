@@ -1,7 +1,7 @@
 <?php
 /**
- * Plugin Name:       AutoEmbed VideoForge for YouTube
- * Plugin URI:        https://github.com/gunjanjaswal/AutoEmbed-VideoForge-for-Youtube
+ * Plugin Name:       VideoForge Automatic Embeds for YouTube
+ * Plugin URI:        https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube
  * Description:       Finds relevant, safe YouTube videos for each post from its title and places them evenly through the article. Bulk add or remove, category targeting and daily checks for removed videos.
  * Version:           1.0.0
  * Requires at least: 6.5
@@ -10,7 +10,7 @@
  * Author URI:        https://www.gunjanjaswal.me
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       autoembed-videoforge-for-youtube
+ * Text Domain:       videoforge-automatic-embeds-for-youtube
  *
  * @package AEVF
  */
@@ -45,7 +45,7 @@ add_filter(
 	function ( $links ) {
 		array_unshift(
 			$links,
-			'<a href="' . esc_url( admin_url( 'admin.php?page=aevf' ) ) . '">' . esc_html__( 'Settings', 'autoembed-videoforge-for-youtube' ) . '</a>'
+			'<a href="' . esc_url( admin_url( 'admin.php?page=aevf' ) ) . '">' . esc_html__( 'Settings', 'videoforge-automatic-embeds-for-youtube' ) . '</a>'
 		);
 		return $links;
 	}

@@ -1,4 +1,4 @@
-=== AutoEmbed VideoForge for YouTube ===
+=== VideoForge Automatic Embeds for YouTube ===
 Contributors: gunjanjaswal
 Donate link: https://ko-fi.com/gunjanjaswal
 Tags: youtube, video, embed, auto embed, engagement
@@ -13,7 +13,7 @@ Adds relevant, safe YouTube videos inside your posts, picked from each title and
 
 == Description ==
 
-AutoEmbed VideoForge reads each post title, finds YouTube videos that match it and places them between paragraphs, spread evenly through the article. Readers get something to watch at the point they would otherwise leave, which keeps them on the page longer.
+VideoForge reads each post title, finds YouTube videos that match it and places them between paragraphs, spread evenly through the article. Readers get something to watch at the point they would otherwise leave, which keeps them on the page longer.
 
 It is careful about what it picks. Every search uses YouTube's strict safe search, age-restricted videos are never used, and a built-in list of blocked words keeps adult content out. You can add your own blocked words too.
 
