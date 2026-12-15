@@ -20,8 +20,8 @@ plugin ZIP. On WordPress.org they live in the SVN `/assets/` folder, separate fr
 After the plugin is approved, these files go into the SVN `/assets/` directory:
 
 ```
-svn co https://plugins.svn.wordpress.org/videoforge-automatic-embeds-for-youtube
-# copy this folder's files into videoforge-automatic-embeds-for-youtube/assets/
+svn co https://plugins.svn.wordpress.org/embedwise-video-embeds-for-youtube
+# copy this folder's files into embedwise-video-embeds-for-youtube/assets/
 svn add assets/*
 svn ci -m "Add plugin assets"
 ```

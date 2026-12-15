@@ -104,10 +104,10 @@ class AEVF_YouTube {
 	private static function request( $endpoint, array $args, $cost ) {
 		$key = (string) AEVF_Settings::get( 'api_key' );
 		if ( '' === $key ) {
-			return self::error( 'aevf_no_key', __( 'Add a YouTube Data API key in Settings first.', 'videoforge-automatic-embeds-for-youtube' ) );
+			return self::error( 'aevf_no_key', __( 'Add a YouTube Data API key in Settings first.', 'embedwise-video-embeds-for-youtube' ) );
 		}
 		if ( self::quota_left() < $cost ) {
-			return self::error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'videoforge-automatic-embeds-for-youtube' ) );
+			return self::error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
 		}
 
 		self::add_usage( $cost );
@@ -130,7 +130,7 @@ class AEVF_YouTube {
 			$message = isset( $data['error']['message'] ) ? wp_strip_all_tags( (string) $data['error']['message'] ) : 'HTTP ' . $code;
 			if ( in_array( $reason, array( 'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded' ), true ) ) {
 				self::add_usage( self::budget() );
-				return self::error( 'aevf_quota', __( 'YouTube says the daily quota is used up. Processing continues after midnight Pacific Time.', 'videoforge-automatic-embeds-for-youtube' ) );
+				return self::error( 'aevf_quota', __( 'YouTube says the daily quota is used up. Processing continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
 			}
 			return self::error( 'aevf_api', $message );
 		}

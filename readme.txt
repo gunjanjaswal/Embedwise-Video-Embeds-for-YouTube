@@ -1,4 +1,4 @@
-=== VideoForge Automatic Embeds for YouTube ===
+=== Embedwise Video Embeds for YouTube ===
 Contributors: gunjanjaswal
 Donate link: https://ko-fi.com/gunjanjaswal
 Tags: youtube, video, embed, auto embed, engagement
@@ -13,7 +13,7 @@ Adds relevant, safe YouTube videos inside your posts, picked from each title and
 
 == Description ==
 
-VideoForge reads each post title, finds YouTube videos that match it and places them between paragraphs, spread evenly through the article. Readers get something to watch at the point they would otherwise leave, which keeps them on the page longer.
+Embedwise reads each post title, finds YouTube videos that match it and places them between paragraphs, spread evenly through the article. Readers get something to watch at the point they would otherwise leave, which keeps them on the page longer.
 
 It is careful about what it picks. Every search uses YouTube's strict safe search, age-restricted videos are never used, and a built-in list of blocked words keeps adult content out. You can add your own blocked words too.
 
@@ -55,7 +55,7 @@ The YouTube Data API is free, with a default quota of 10,000 units a day. A sear
 
 = Easy setup =
 
-VideoForge has its own menu in the dashboard with four tabs: a Dashboard with live counts and the quota bar, Settings, a step-by-step API key guide with direct links into Google Cloud, and About & support. A "Test saved key" button confirms the key works before you start.
+Embedwise has its own menu in the dashboard with four tabs: a Dashboard with live counts and the quota bar, Settings, a step-by-step API key guide with direct links into Google Cloud, and About & support. A "Test saved key" button confirms the key works before you start.
 
 = Fast pages =
 
@@ -63,7 +63,7 @@ The lightweight player shows the video thumbnail and only loads YouTube when a v
 
 = Not affiliated with YouTube =
 
-VideoForge is an independent plugin. YouTube is a trademark of Google LLC, and this plugin is not affiliated with or endorsed by Google or YouTube.
+Embedwise is an independent plugin. YouTube is a trademark of Google LLC, and this plugin is not affiliated with or endorsed by Google or YouTube.
 
 == External services ==
 
@@ -81,7 +81,7 @@ This plugin connects to services run by Google to find and show videos.
 
 1. Install the plugin from Plugins > Add New, or upload the folder to `/wp-content/plugins/`.
 2. Activate it.
-3. Open the new VideoForge menu in your dashboard and follow the API key guide tab. It walks you through creating a free key in Google Cloud, with a button for each step.
+3. Open the new Embedwise menu in your dashboard and follow the API key guide tab. It walks you through creating a free key in Google Cloud, with a button for each step.
 4. Paste the key in the Settings tab, save, and click "Test saved key".
 5. On the Dashboard tab, click "Add videos to all matching posts", or just publish a new post.
 

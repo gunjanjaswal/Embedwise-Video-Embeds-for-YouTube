@@ -1,8 +1,8 @@
 <p align="center">
-  <img src=".wordpress-org/banner-772x250.png" alt="VideoForge Automatic Embeds for YouTube" width="772">
+  <img src=".wordpress-org/banner-772x250.png" alt="Embedwise Video Embeds for YouTube" width="772">
 </p>
 
-<h1 align="center">VideoForge Automatic Embeds for YouTube</h1>
+<h1 align="center">Embedwise Video Embeds for YouTube</h1>
 
 <p align="center">
   <strong>Relevant, safe YouTube videos placed through every article, picked automatically from the post title.</strong><br>
@@ -43,7 +43,7 @@
 
 ## What it does
 
-Write a post called **"GTA 6: Everything We Know About the Release Date"** with three videos per post, and VideoForge will:
+Write a post called **"GTA 6: Everything We Know About the Release Date"** with three videos per post, and Embedwise will:
 
 1. Turn the title into search keywords: `gta 6 release date`.
 2. Work out that it's a gaming topic from what YouTube returns.
@@ -57,7 +57,7 @@ Nothing is written into your post content. Videos are stored separately and adde
 
 ## What makes it different
 
-| | VideoForge | Typical auto-embed plugins |
+| | Embedwise | Typical auto-embed plugins |
 |---|---|---|
 | First video | Official trailer or official video | Whatever ranks first |
 | Other videos | Most-watched relevant videos, gameplay for games | Random or first results |
@@ -125,7 +125,7 @@ flowchart LR
 
 **Keywords.** The title is lowercased, years and filler words (`the`, `everything`, `best`, `guide`, `review` and so on) are dropped, and anything after ` | Site name` is cut off. If the post has a Yoast SEO or Rank Math focus keyword, that's used instead. You can also type keywords for any post.
 
-**Topic.** VideoForge looks at the YouTube category of the top results. Mostly Gaming means a gaming post, Music means a music post, Film & Animation or Trailers means a film post.
+**Topic.** Embedwise looks at the YouTube category of the top results. Mostly Gaming means a gaming post, Music means a music post, Film & Animation or Trailers means a film post.
 
 **On topic.** A video is used only if its title contains at least half of the keywords, or YouTube ranked it in its top five *and* it's in the same category as most results. That second rule is what lets "Grand Theft Auto VI Trailer 1" count for "GTA 6", while a viral video from a different topic stays out.
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ## Where videos go
 
-VideoForge only places videos between **top-level paragraphs**. Paragraphs inside lists, tables, quotes, figures and other containers are ignored, so a video never lands in the middle of a list.
+Embedwise only places videos between **top-level paragraphs**. Paragraphs inside lists, tables, quotes, figures and other containers are ignored, so a video never lands in the middle of a list.
 
 | Article | Words per video = 300 | Videos per post = 3 | Videos added |
 |---|---|---|---|
@@ -160,7 +160,7 @@ Shorts, live and upcoming streams, private, unlisted, unprocessed and non-embedd
 
 ## Removed-video checks
 
-Once a day, VideoForge rechecks videos it picked more than a week ago, 50 videos per API call (1 unit each). Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+Once a day, Embedwise rechecks videos it picked more than a week ago, 50 videos per API call (1 unit each). Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
 
 ## Staying inside the free quota
 
@@ -174,7 +174,7 @@ The YouTube Data API is free. The default quota is **10,000 units a day**.
 | Most other posts (one search + details) | about 101 units |
 | Daily recheck of 200 posts | about 10 units |
 
-How VideoForge keeps within it:
+How Embedwise keeps within it:
 
 - **Daily budget** (9,000 by default): the plugin never spends more than this, leaving headroom below Google's limit.
 - **Reserve for new posts** (1,500 by default): bulk runs on old posts stop when only the reserve is left, so posts you publish today still get videos.
@@ -187,41 +187,41 @@ With the defaults, a bulk run gets through roughly 35 to 75 old posts a day and 
 ## Screens
 
 <p align="center">
-  <img src=".wordpress-org/screenshot-1.png" alt="VideoForge dashboard with live counts, quota bar and bulk buttons" width="860">
+  <img src=".wordpress-org/screenshot-1.png" alt="Embedwise dashboard with live counts, quota bar and bulk buttons" width="860">
 </p>
 
-VideoForge gets its own **VideoForge** menu in wp-admin, with four tabs:
+Embedwise gets its own **Embedwise** menu in wp-admin, with four tabs:
 
 - **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), today's quota bar, and the Add, Stop and Remove buttons.
 - **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, daily budget, new-post reserve and blocked words.
 - **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of what each call costs.
 - **About & support:** author details, links and Ko-fi.
 
-**Editor sidebar (VideoForge box):** the picked videos with thumbnails, a remove button for each, your own search keywords, "Find videos now", and a switch to turn videos off for that post.
+**Editor sidebar (Embedwise box):** the picked videos with thumbnails, a remove button for each, your own search keywords, "Find videos now", and a switch to turn videos off for that post.
 
-**Posts list:** "Add YouTube videos" and "Remove YouTube videos (VideoForge)" bulk actions.
+**Posts list:** "Add YouTube videos" and "Remove YouTube videos (Embedwise)" bulk actions.
 
 ## Installation
 
 ### From your WordPress dashboard
 
-1. Go to **Plugins > Add New** and search for **VideoForge Automatic Embeds**.
+1. Go to **Plugins > Add New** and search for **Embedwise Video Embeds**.
 2. Click **Install**, then **Activate**.
 
 ### Manual upload
 
-1. Download the latest release ZIP from the [Releases page](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/releases).
+1. Download the latest release ZIP from the [Releases page](https://github.com/gunjanjaswal/Embedwise-Video-Embeds-for-YouTube/releases).
 2. Go to **Plugins > Add New > Upload Plugin**, choose the ZIP and activate it.
 
 ### Get a free YouTube API key
 
-The plugin's **VideoForge > API key guide** tab walks through this with a button for each step. In short:
+The plugin's **Embedwise > API key guide** tab walks through this with a button for each step. In short:
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project.
 2. Go to **APIs & Services > Library**, find **YouTube Data API v3** and click **Enable**.
 3. Go to **APIs & Services > Credentials > Create credentials > API key**.
 4. Optional but recommended: restrict the key to the YouTube Data API v3.
-5. Paste the key into **VideoForge > Settings**, save, and click **Test saved key**.
+5. Paste the key into **Embedwise > Settings**, save, and click **Test saved key**.
 
 ## Settings
 
@@ -299,7 +299,7 @@ No. Searches never run while a visitor is waiting, and the lightweight player lo
 
 ## External services
 
-VideoForge uses Google services to find and show videos:
+Embedwise uses Google services to find and show videos:
 
 - **YouTube Data API v3** (googleapis.com), called from your server with your API key and the search keywords. No visitor data is sent.
 - **YouTube thumbnails and player** (i.ytimg.com, youtube-nocookie.com), loaded by the visitor's browser.
@@ -312,7 +312,7 @@ See the [YouTube Terms of Service](https://www.youtube.com/t/terms), the [YouTub
 - Choose the exact position of the first video
 - A short list of picks to approve before they go live
 
-Ideas welcome in [Issues](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/issues).
+Ideas welcome in [Issues](https://github.com/gunjanjaswal/Embedwise-Video-Embeds-for-YouTube/issues).
 
 ## Contributing
 
@@ -325,7 +325,7 @@ Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPre
 
 ## Support
 
-If VideoForge saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/gunjanjaswal). Bugs and questions go in [Issues](https://github.com/gunjanjaswal/VideoForge-Automatic-Embeds-for-YouTube/issues).
+If Embedwise saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/gunjanjaswal). Bugs and questions go in [Issues](https://github.com/gunjanjaswal/Embedwise-Video-Embeds-for-YouTube/issues).
 
 ## Author
 

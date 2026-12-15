@@ -1,4 +1,4 @@
-/* VideoForge: swap the thumbnail for the YouTube player on click. */
+/* Embedwise: swap the thumbnail for the YouTube player on click. */
 ( function () {
 	'use strict';
 

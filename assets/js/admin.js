@@ -1,4 +1,4 @@
-/* VideoForge admin: bulk progress and the per-post box. */
+/* Embedwise admin: bulk progress and the per-post box. */
 ( function () {
 	'use strict';
 

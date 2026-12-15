@@ -176,7 +176,7 @@ class AEVF_Inserter {
 				esc_attr( $id ),
 				esc_attr( $title ),
 				/* translators: %s: video title */
-				esc_attr( sprintf( __( 'Play video: %s', 'videoforge-automatic-embeds-for-youtube' ), $title ) ),
+				esc_attr( sprintf( __( 'Play video: %s', 'embedwise-video-embeds-for-youtube' ), $title ) ),
 				esc_url( 'https://i.ytimg.com/vi/' . rawurlencode( $id ) . '/hqdefault.jpg' ),
 				esc_url( $watch ),
 				esc_html( $title )
