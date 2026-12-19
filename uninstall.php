@@ -9,10 +9,10 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-foreach ( array( 'aevf_settings', 'aevf_quota', 'aevf_bulk_running', 'aevf_last_error', 'aevf_last_recheck' ) as $aevf_option ) {
+foreach ( array( 'aevf_settings', 'aevf_quota', 'aevf_bulk_running', 'aevf_bulk_scope', 'aevf_lock', 'aevf_last_error', 'aevf_last_recheck' ) as $aevf_option ) {
 	delete_option( $aevf_option );
 }
-foreach ( array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error', '_aevf_excluded', '_aevf_disabled', '_aevf_keywords' ) as $aevf_key ) {
+foreach ( array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error', '_aevf_excluded', '_aevf_disabled', '_aevf_keywords', '_aevf_per', '_aevf_run' ) as $aevf_key ) {
 	delete_post_meta_by_key( $aevf_key );
 }
 foreach ( array( 'aevf_process_queue', 'aevf_process_queue_soon', 'aevf_recheck' ) as $aevf_hook ) {

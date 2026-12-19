@@ -20,16 +20,16 @@ class AEVF_Settings {
 	 */
 	public static function defaults() {
 		return array(
-			'api_key'         => '',
-			'videos_per_post' => 2,
-			'words_per_video' => 300,
-			'categories'      => array(),
-			'auto_new'        => 1,
-			'lite_player'     => 1,
-			'show_caption'    => 1,
-			'daily_budget'    => 9000,
-			'new_reserve'     => 1500,
-			'blocked_words'   => '',
+			'api_key'          => '',
+			'videos_per_post'  => 2,
+			'words_per_video'  => 300,
+			'categories'       => array(),
+			'auto_new'         => 1,
+			'lite_player'      => 1,
+			'show_caption'     => 1,
+			'daily_searches'   => 100,
+			'reserve_searches' => 15,
+			'blocked_words'    => '',
 		);
 	}
 
@@ -40,7 +40,15 @@ class AEVF_Settings {
 	 */
 	public static function all() {
 		$saved = get_option( self::OPTION, array() );
-		return array_merge( self::defaults(), is_array( $saved ) ? $saved : array() );
+		$saved = is_array( $saved ) ? $saved : array();
+
+		// Version 1.0.0 stored quota units, 100 per search. 9,000 was its default.
+		if ( isset( $saved['daily_budget'] ) && ! isset( $saved['daily_searches'] ) ) {
+			$units                     = (int) $saved['daily_budget'];
+			$saved['daily_searches']   = 9000 === $units ? 100 : max( 1, (int) floor( $units / 100 ) );
+			$saved['reserve_searches'] = isset( $saved['new_reserve'] ) ? (int) floor( $saved['new_reserve'] / 100 ) : 15;
+		}
+		return array_merge( self::defaults(), $saved );
 	}
 
 	/**
@@ -78,11 +86,22 @@ class AEVF_Settings {
 		$out['auto_new']        = empty( $in['auto_new'] ) ? 0 : 1;
 		$out['lite_player']     = empty( $in['lite_player'] ) ? 0 : 1;
 		$out['show_caption']    = empty( $in['show_caption'] ) ? 0 : 1;
-		$out['daily_budget']    = min( 1000000, max( 200, absint( isset( $in['daily_budget'] ) ? $in['daily_budget'] : 9000 ) ) );
-		$out['new_reserve']     = min( $out['daily_budget'], absint( isset( $in['new_reserve'] ) ? $in['new_reserve'] : 1500 ) );
+		$out['daily_searches']   = min( 100000, max( 1, absint( isset( $in['daily_searches'] ) ? $in['daily_searches'] : 100 ) ) );
+		$out['reserve_searches'] = min( $out['daily_searches'] - 1, absint( isset( $in['reserve_searches'] ) ? $in['reserve_searches'] : 15 ) );
 		$out['blocked_words']   = isset( $in['blocked_words'] ) ? sanitize_textarea_field( $in['blocked_words'] ) : '';
 
 		return $out;
+	}
+
+	/**
+	 * Videos for one post: the number chosen in a bulk run, or the general setting.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int
+	 */
+	public static function videos_for( $post_id ) {
+		$own = (int) get_post_meta( $post_id, '_aevf_per', true );
+		return $own > 0 ? min( 5, $own ) : (int) self::get( 'videos_per_post' );
 	}
 
 	/**

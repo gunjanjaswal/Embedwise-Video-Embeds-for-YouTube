@@ -47,7 +47,7 @@ class AEVF_Inserter {
 			return $content;
 		}
 
-		$html = self::insert( $content, $videos, (int) AEVF_Settings::get( 'videos_per_post' ), (int) AEVF_Settings::get( 'words_per_video' ) );
+		$html = self::insert( $content, $videos, AEVF_Settings::videos_for( $post_id ), (int) AEVF_Settings::get( 'words_per_video' ) );
 		if ( $html !== $content ) {
 			wp_enqueue_style( 'aevf-front' );
 			if ( AEVF_Settings::get( 'lite_player' ) ) {

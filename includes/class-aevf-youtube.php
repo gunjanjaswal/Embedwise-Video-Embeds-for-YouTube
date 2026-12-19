@@ -11,10 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AEVF_YouTube {
 
-	const API         = 'https://www.googleapis.com/youtube/v3/';
-	const QUOTA_OPT   = 'aevf_quota';
-	const SEARCH_COST = 100;
-	const VIDEOS_COST = 1;
+	const API       = 'https://www.googleapis.com/youtube/v3/';
+	const QUOTA_OPT = 'aevf_quota';
 
 	/**
 	 * Last error message, if any.
@@ -48,7 +46,7 @@ class AEVF_YouTube {
 			'videoSyndicated'   => 'true',
 			'relevanceLanguage' => self::language(),
 		);
-		$data = self::request( 'search', $args, self::SEARCH_COST );
+		$data = self::request( 'search', $args );
 		if ( is_wp_error( $data ) ) {
 			return $data;
 		}
@@ -78,8 +76,7 @@ class AEVF_YouTube {
 				array(
 					'part' => 'snippet,contentDetails,status,statistics',
 					'id'   => implode( ',', $chunk ),
-				),
-				self::VIDEOS_COST
+				)
 			);
 			if ( is_wp_error( $data ) ) {
 				return $data;
@@ -94,23 +91,25 @@ class AEVF_YouTube {
 	}
 
 	/**
-	 * Call the API, counting quota. Stops early once today's budget is spent.
+	 * Call the API, counting searches. Google gives searches their own small daily
+	 * quota; looking up video details comes out of a separate pool of 10,000 a day.
 	 *
 	 * @param string $endpoint search or videos.
 	 * @param array  $args     Query args.
-	 * @param int    $cost     Quota units.
 	 * @return array|WP_Error
 	 */
-	private static function request( $endpoint, array $args, $cost ) {
+	private static function request( $endpoint, array $args ) {
+		$is_search = 'search' === $endpoint;
 		$key = (string) AEVF_Settings::get( 'api_key' );
 		if ( '' === $key ) {
 			return self::error( 'aevf_no_key', __( 'Add a YouTube Data API key in Settings first.', 'embedwise-video-embeds-for-youtube' ) );
 		}
-		if ( self::quota_left() < $cost ) {
-			return self::error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
+		if ( $is_search ) {
+			if ( self::quota_left() < 1 ) {
+				return self::error( 'aevf_quota', __( 'Today\'s free YouTube searches are used up. Processing continues after the daily refill.', 'embedwise-video-embeds-for-youtube' ) );
+			}
+			self::set_usage( self::usage() + 1 );
 		}
-
-		self::add_usage( $cost );
 		$args['key'] = $key;
 		$response    = wp_safe_remote_get(
 			add_query_arg( array_map( 'rawurlencode', $args ), self::API . $endpoint ),
@@ -128,9 +127,14 @@ class AEVF_YouTube {
 		if ( 200 !== $code || ! is_array( $data ) ) {
 			$reason  = isset( $data['error']['errors'][0]['reason'] ) ? (string) $data['error']['errors'][0]['reason'] : '';
 			$message = isset( $data['error']['message'] ) ? wp_strip_all_tags( (string) $data['error']['message'] ) : 'HTTP ' . $code;
-			if ( in_array( $reason, array( 'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded' ), true ) ) {
-				self::add_usage( self::budget() );
-				return self::error( 'aevf_quota', __( 'YouTube says the daily quota is used up. Processing continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
+			if ( in_array( $reason, array( 'quotaExceeded', 'dailyLimitExceeded' ), true ) ) {
+				if ( $is_search ) {
+					self::set_usage( max( self::usage(), self::budget() ) );
+				}
+				return self::error( 'aevf_quota', __( 'YouTube says the daily quota is used up. Processing continues after the daily refill.', 'embedwise-video-embeds-for-youtube' ) );
+			}
+			if ( 'rateLimitExceeded' === $reason ) {
+				return self::error( 'aevf_quota', __( 'YouTube is limiting requests right now. Embedwise tries again in a few minutes.', 'embedwise-video-embeds-for-youtube' ) );
 			}
 			return self::error( 'aevf_api', $message );
 		}
@@ -162,47 +166,72 @@ class AEVF_YouTube {
 	}
 
 	/**
-	 * Units used today.
+	 * When the quota refills next: the coming midnight Pacific Time.
+	 *
+	 * @return int Unix timestamp.
+	 */
+	public static function reset_time() {
+		$next = new DateTime( 'tomorrow', new DateTimeZone( 'America/Los_Angeles' ) );
+		return $next->getTimestamp();
+	}
+
+	/**
+	 * Searches used today.
 	 *
 	 * @return int
 	 */
 	public static function usage() {
 		$q = get_option( self::QUOTA_OPT, array() );
-		return ( is_array( $q ) && isset( $q['day'], $q['used'] ) && self::quota_day() === $q['day'] ) ? (int) $q['used'] : 0;
+		if ( ! is_array( $q ) || ! isset( $q['day'] ) || self::quota_day() !== $q['day'] ) {
+			return 0;
+		}
+		if ( isset( $q['searches'] ) ) {
+			return (int) $q['searches'];
+		}
+		return isset( $q['used'] ) ? (int) floor( $q['used'] / 100 ) : 0; // Version 1.0.0 counted 100 units per search.
 	}
 
 	/**
-	 * Add units to today's usage.
+	 * Store today's search count.
 	 *
-	 * @param int $units Units.
+	 * @param int $searches Searches used today.
 	 */
-	private static function add_usage( $units ) {
+	private static function set_usage( $searches ) {
 		update_option(
 			self::QUOTA_OPT,
 			array(
-				'day'  => self::quota_day(),
-				'used' => self::usage() + (int) $units,
+				'day'      => self::quota_day(),
+				'searches' => (int) $searches,
 			),
 			false
 		);
 	}
 
 	/**
-	 * Daily budget from settings.
+	 * Daily search limit from settings.
 	 *
 	 * @return int
 	 */
 	public static function budget() {
-		return (int) AEVF_Settings::get( 'daily_budget' );
+		return (int) AEVF_Settings::get( 'daily_searches' );
 	}
 
 	/**
-	 * Units left today.
+	 * Searches left today.
 	 *
 	 * @return int
 	 */
 	public static function quota_left() {
 		return max( 0, self::budget() - self::usage() );
+	}
+
+	/**
+	 * Searches left today for bulk runs, after keeping some back for new posts.
+	 *
+	 * @return int
+	 */
+	public static function bulk_left() {
+		return max( 0, self::quota_left() - (int) AEVF_Settings::get( 'reserve_searches' ) );
 	}
 
 	/**

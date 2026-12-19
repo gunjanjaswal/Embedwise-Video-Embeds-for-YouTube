@@ -11,6 +11,8 @@
  *   _aevf_excluded Video IDs removed by hand; never picked again for this post.
  *   _aevf_disabled 1 = never add videos to this post.
  *   _aevf_keywords Optional search keywords that replace the title.
+ *   _aevf_per      Number of videos chosen in a bulk run, instead of the general setting.
+ *   _aevf_run      ID of the last bulk run that handled this post.
  *
  * @package AEVF
  */
@@ -22,10 +24,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 class AEVF_Processor {
 
 	const BULK_OPT     = 'aevf_bulk_running';
+	const SCOPE_OPT    = 'aevf_bulk_scope';
+	const LOCK_OPT     = 'aevf_lock';
+	const LOCK_TIME    = 90;
+	const REMOVE_BATCH = 25;
 	const QUEUE_HOOK   = 'aevf_process_queue';
 	const RECHECK_HOOK = 'aevf_recheck';
 	const BATCH        = 5;
-	const POST_COST    = 303; // Worst case per post: three searches plus details.
+	const POST_COST    = 3; // Most searches one post can need (games: topic, trailer, gameplay).
+	const MAX_LATEST   = 1000;
+	const SCAN_LIMIT   = 300;
+	const RUN_META     = array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error', '_aevf_per', '_aevf_run' );
 
 	/**
 	 * Hooks.
@@ -97,18 +106,34 @@ class AEVF_Processor {
 	public static function run_queue() {
 		for ( $i = 0; $i < self::BATCH; $i++ ) {
 			$result = self::process_next();
-			if ( null === $result || ( is_wp_error( $result ) && 'aevf_quota' === $result->get_error_code() ) ) {
+			if ( null === $result || ( is_wp_error( $result ) && in_array( $result->get_error_code(), array( 'aevf_quota', 'aevf_no_key', 'aevf_busy' ), true ) ) ) {
 				break;
 			}
 		}
 	}
 
 	/**
-	 * Process the next post in line.
+	 * Process the next post in line. Only one at a time, so the background job and an
+	 * open dashboard never search for the same post twice.
 	 *
 	 * @return array|WP_Error|null Result, error, or null when nothing is left.
 	 */
 	public static function process_next() {
+		if ( time() - (int) get_option( self::LOCK_OPT, 0 ) < self::LOCK_TIME ) {
+			return new WP_Error( 'aevf_busy', __( 'The background job is working on a post right now.', 'embedwise-video-embeds-for-youtube' ) );
+		}
+		update_option( self::LOCK_OPT, time(), false );
+		$result = self::handle_next();
+		delete_option( self::LOCK_OPT );
+		return $result;
+	}
+
+	/**
+	 * Find the next post and handle it.
+	 *
+	 * @return array|WP_Error|null
+	 */
+	private static function handle_next() {
 		$is_bulk = false;
 		$ids     = self::next_ids( 1, $is_bulk );
 		if ( empty( $ids ) ) {
@@ -117,19 +142,38 @@ class AEVF_Processor {
 			}
 			return null;
 		}
-		// Old posts never use the units kept back for new posts, so a bulk run can't
+		// Without a key, posts stay in line instead of being marked as failed.
+		if ( '' === (string) AEVF_Settings::get( 'api_key' ) ) {
+			return new WP_Error( 'aevf_no_key', __( 'Add a YouTube Data API key in Settings first.', 'embedwise-video-embeds-for-youtube' ) );
+		}
+		// Old posts leave the searches kept back for new posts, so a bulk run can't
 		// starve today's new articles. Bulk work picks up again after the daily reset.
-		$reserve = $is_bulk ? (int) AEVF_Settings::get( 'new_reserve' ) : 0;
-		if ( $is_bulk && AEVF_YouTube::quota_left() < $reserve + self::POST_COST ) {
-			return new WP_Error( 'aevf_quota', __( 'Today\'s bulk allowance is used up (the rest is kept for new posts). The bulk run continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
+		if ( $is_bulk && ( AEVF_YouTube::bulk_left() < 1 || AEVF_YouTube::quota_left() < min( self::POST_COST, AEVF_YouTube::budget() ) ) ) {
+			return new WP_Error( 'aevf_quota', __( 'Today\'s searches for bulk runs are used up (the rest are kept for new posts). The run continues by itself after the daily refill.', 'embedwise-video-embeds-for-youtube' ) );
 		}
-		if ( AEVF_YouTube::quota_left() < AEVF_YouTube::SEARCH_COST + AEVF_YouTube::VIDEOS_COST ) {
-			return new WP_Error( 'aevf_quota', __( 'Daily YouTube quota used up. Processing continues after midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ) );
+		if ( AEVF_YouTube::quota_left() < 1 ) {
+			return new WP_Error( 'aevf_quota', __( 'Today\'s free YouTube searches are used up. Processing continues after the daily refill.', 'embedwise-video-embeds-for-youtube' ) );
 		}
-		$result = self::process_post( $ids[0] );
-		if ( is_wp_error( $result ) && 'aevf_quota' !== $result->get_error_code() ) {
-			update_post_meta( $ids[0], '_aevf_status', 'error' );
-			update_post_meta( $ids[0], '_aevf_error', $result->get_error_message() );
+
+		$post_id = $ids[0];
+		$scope   = $is_bulk ? self::scope() : array();
+		$result  = self::process_post( $post_id, false, $is_bulk ? $scope['videos'] : null );
+		if ( is_wp_error( $result ) && 'aevf_quota' === $result->get_error_code() ) {
+			return $result;
+		}
+		if ( is_wp_error( $result ) ) {
+			update_post_meta( $post_id, '_aevf_status', 'error' );
+			update_post_meta( $post_id, '_aevf_error', $result->get_error_message() );
+		}
+		if ( $is_bulk ) {
+			if ( $scope['videos'] ) {
+				update_post_meta( $post_id, '_aevf_per', $scope['videos'] );
+			} else {
+				delete_post_meta( $post_id, '_aevf_per' );
+			}
+			if ( $scope['redo'] ) {
+				update_post_meta( $post_id, '_aevf_run', $scope['run'] );
+			}
 		}
 		return $result;
 	}
@@ -157,110 +201,221 @@ class AEVF_Processor {
 	}
 
 	/**
-	 * Next posts to process: queued or refill first, then (bulk run only) posts never processed.
+	 * Turn the choices in the bulk form into a fixed set of posts.
+	 *
+	 * Dates and the "latest" list are settled once, so a run that lasts several days
+	 * keeps working on the same posts.
+	 *
+	 * @param array $in type (all, days, months, latest), number, videos (0 = as in Settings), redo.
+	 * @return array
+	 */
+	public static function make_scope( array $in ) {
+		$in    = array_merge(
+			array(
+				'type'   => 'all',
+				'number' => 0,
+				'videos' => 0,
+				'redo'   => 0,
+			),
+			$in
+		);
+		$scope = array(
+			'type'   => in_array( $in['type'], array( 'days', 'months', 'latest' ), true ) ? $in['type'] : 'all',
+			'number' => min( self::MAX_LATEST, max( 1, (int) $in['number'] ) ),
+			'videos' => min( 5, max( 0, (int) $in['videos'] ) ),
+			'redo'   => empty( $in['redo'] ) ? 0 : 1,
+			'run'    => uniqid( '', true ),
+			'after'  => '',
+			'ids'    => array(),
+			'total'  => 0,
+		);
+		if ( 'days' === $scope['type'] || 'months' === $scope['type'] ) {
+			$scope['after'] = gmdate( 'Y-m-d H:i:s', strtotime( '-' . $scope['number'] . ' ' . $scope['type'] ) );
+		} elseif ( 'latest' === $scope['type'] ) {
+			$q            = new WP_Query( array_merge( self::base_query(), array( 'posts_per_page' => $scope['number'] ) ) );
+			$scope['ids'] = array_map( 'intval', $q->posts );
+		}
+		return $scope;
+	}
+
+	/**
+	 * Scope of the current bulk run.
+	 *
+	 * @return array
+	 */
+	public static function scope() {
+		$scope = get_option( self::SCOPE_OPT );
+		return is_array( $scope ) ? $scope : self::make_scope( array() );
+	}
+
+	/**
+	 * Start a bulk run.
+	 *
+	 * @param array $in Bulk form choices, see make_scope().
+	 */
+	public static function start_bulk( array $in ) {
+		$scope = self::make_scope( $in );
+		update_option( self::SCOPE_OPT, $scope, false );
+		update_option( self::BULK_OPT, 1 );
+		$scope['total'] = self::remaining();
+		update_option( self::SCOPE_OPT, $scope, false );
+	}
+
+	/**
+	 * Query args for queued and refill posts.
+	 *
+	 * @return array
+	 */
+	private static function queued_query() {
+		return array_merge(
+			self::base_query(),
+			array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'relation' => 'AND',
+					array(
+						'key'     => '_aevf_status',
+						'value'   => array( 'queued', 'refill' ),
+						'compare' => 'IN',
+					),
+					array(
+						'key'     => '_aevf_disabled',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Query args for the posts a bulk run still has to handle.
+	 *
+	 * @param array $scope Scope from make_scope().
+	 * @return array
+	 */
+	private static function bulk_query( array $scope ) {
+		$pending = array(
+			'key'     => '_aevf_status',
+			'compare' => 'NOT EXISTS',
+		);
+		if ( $scope['redo'] ) {
+			$pending = array(
+				'relation' => 'OR',
+				array(
+					'key'     => '_aevf_run',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => '_aevf_run',
+					'value'   => $scope['run'],
+					'compare' => '!=',
+				),
+			);
+		}
+		$args = array_merge(
+			self::base_query(),
+			array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'relation' => 'AND',
+					$pending,
+					array(
+						'key'     => '_aevf_disabled',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+		if ( '' !== $scope['after'] ) {
+			$args['date_query'] = array(
+				array(
+					'column' => 'post_date_gmt',
+					'after'  => $scope['after'],
+				),
+			);
+		}
+		if ( 'latest' === $scope['type'] ) {
+			$args['post__in'] = empty( $scope['ids'] ) ? array( 0 ) : $scope['ids'];
+		}
+		return $args;
+	}
+
+	/**
+	 * Next posts to process: queued or refill first, then posts in the current bulk run.
 	 *
 	 * @param int  $limit   How many.
-	 * @param bool $is_bulk Set to true when the IDs are old, never-processed posts.
+	 * @param bool $is_bulk Set to true when the IDs come from a bulk run.
 	 * @return int[]
 	 */
 	public static function next_ids( $limit, &$is_bulk = false ) {
 		$is_bulk = false;
-		$not_disabled = array(
-			'key'     => '_aevf_disabled',
-			'compare' => 'NOT EXISTS',
-		);
-
-		$q = new WP_Query(
-			array_merge(
-				self::base_query(),
-				array(
-					'posts_per_page' => $limit,
-					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-						'relation' => 'AND',
-						array(
-							'key'     => '_aevf_status',
-							'value'   => array( 'queued', 'refill' ),
-							'compare' => 'IN',
-						),
-						$not_disabled,
-					),
-				)
-			)
-		);
+		$q       = new WP_Query( array_merge( self::queued_query(), array( 'posts_per_page' => $limit ) ) );
 		if ( ! empty( $q->posts ) || ! get_option( self::BULK_OPT ) ) {
 			return array_map( 'intval', $q->posts );
 		}
 		$is_bulk = true;
-
-		$q = new WP_Query(
-			array_merge(
-				self::base_query(),
-				array(
-					'posts_per_page' => $limit,
-					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-						'relation' => 'AND',
-						array(
-							'key'     => '_aevf_status',
-							'compare' => 'NOT EXISTS',
-						),
-						$not_disabled,
-					),
-				)
-			)
-		);
+		$q       = new WP_Query( array_merge( self::bulk_query( self::scope() ), array( 'posts_per_page' => $limit ) ) );
 		return array_map( 'intval', $q->posts );
 	}
 
 	/**
-	 * How many posts are still waiting (queued, refill, and unprocessed during a bulk run).
+	 * Count the posts a query matches.
+	 *
+	 * @param array $args Query args.
+	 * @return int
+	 */
+	private static function count_posts( array $args ) {
+		$args['posts_per_page'] = 1;
+		$args['no_found_rows']  = false;
+		$q                      = new WP_Query( $args );
+		return (int) $q->found_posts;
+	}
+
+	/**
+	 * How many posts are still waiting (queued, refill, and the rest of a bulk run).
 	 *
 	 * @return int
 	 */
 	public static function remaining() {
-		$count = 0;
-		foreach ( array( array( 'queued', 'refill' ) ) as $values ) {
-			$q      = new WP_Query(
-				array_merge(
-					self::base_query(),
-					array(
-						'posts_per_page' => 1,
-						'no_found_rows'  => false,
-						'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-							array(
-								'key'     => '_aevf_status',
-								'value'   => $values,
-								'compare' => 'IN',
-							),
-						),
-					)
-				)
-			);
-			$count += (int) $q->found_posts;
-		}
+		$count = self::count_posts( self::queued_query() );
 		if ( get_option( self::BULK_OPT ) ) {
-			$q      = new WP_Query(
-				array_merge(
-					self::base_query(),
-					array(
-						'posts_per_page' => 1,
-						'no_found_rows'  => false,
-						'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-							'relation' => 'AND',
-							array(
-								'key'     => '_aevf_status',
-								'compare' => 'NOT EXISTS',
-							),
-							array(
-								'key'     => '_aevf_disabled',
-								'compare' => 'NOT EXISTS',
-							),
-						),
-					)
-				)
-			);
-			$count += (int) $q->found_posts;
+			$count += self::count_posts( self::bulk_query( self::scope() ) );
 		}
 		return $count;
+	}
+
+	/**
+	 * What a bulk run would cost, without calling YouTube.
+	 *
+	 * One search covers most posts. Games, films and music can need a second one for the
+	 * trailer or official video, and games a third for gameplay when there is more than one slot.
+	 * Post lengths are read for up to SCAN_LIMIT posts; bigger runs are scaled up from those.
+	 *
+	 * @param array $in Bulk form choices, see make_scope().
+	 * @return array posts, skipped, low, high (searches).
+	 */
+	public static function estimate( array $in ) {
+		$scope = self::make_scope( $in );
+		$args  = self::bulk_query( $scope );
+		$posts = self::count_posts( $args );
+		$q     = new WP_Query( array_merge( $args, array( 'posts_per_page' => self::SCAN_LIMIT ) ) );
+		$ids   = array_map( 'intval', $q->posts );
+		$need  = 0;
+		$extra = 0;
+		_prime_post_caches( $ids, false, true );
+		foreach ( $ids as $id ) {
+			$plan = self::plan( get_post( $id ), $scope['videos'] ? $scope['videos'] : (int) AEVF_Settings::get( 'videos_per_post' ), self::stored( $id ) );
+			if ( $plan['need'] > 0 ) {
+				++$need;
+				$extra += $plan['need'] > 1 ? self::POST_COST : self::POST_COST - 1;
+			}
+		}
+		$scale = $ids ? $posts / count( $ids ) : 0;
+		$low   = (int) round( $need * $scale );
+		return array(
+			'posts'   => $posts,
+			'skipped' => $posts - $low,
+			'low'     => $low,
+			'high'    => (int) round( $extra * $scale ),
+		);
 	}
 
 	/**
@@ -284,31 +439,18 @@ class AEVF_Processor {
 	}
 
 	/**
-	 * Pick videos for one post and store them.
+	 * Work out how many videos a post still needs.
 	 *
-	 * @param int  $post_id Post ID.
-	 * @param bool $fresh   Drop the current picks and start over.
-	 * @return array|WP_Error Summary.
+	 * @param WP_Post $post   Post.
+	 * @param int     $per    Most videos the post may have.
+	 * @param array   $stored Videos already picked for it.
+	 * @return array target, existing (IDs in the content), stored (without those), need.
 	 */
-	public static function process_post( $post_id, $fresh = false ) {
-		$post = get_post( $post_id );
-		if ( ! $post || ! AEVF_Settings::post_in_scope( $post ) ) {
-			delete_post_meta( $post_id, '_aevf_status' );
-			return array( 'status' => 'out_of_scope' );
-		}
-
-		$stored = $fresh ? array() : self::stored( $post_id );
-		$per    = (int) AEVF_Settings::get( 'videos_per_post' );
-		$wpv    = (int) AEVF_Settings::get( 'words_per_video' );
-
+	private static function plan( $post, $per, array $stored ) {
 		$existing = AEVF_Inserter::existing_ids( $post->post_content );
 		$words    = self::word_count( $post->post_content );
-		$target   = min( $per, (int) floor( $words / max( 1, $wpv ) ) );
-
-		if ( $target < 1 ) {
-			return self::finish( $post_id, 'short', $stored );
-		}
-		$stored = array_values(
+		$target   = min( $per, (int) floor( $words / max( 1, (int) AEVF_Settings::get( 'words_per_video' ) ) ) );
+		$stored   = array_values(
 			array_filter(
 				$stored,
 				function ( $v ) use ( $existing ) {
@@ -316,8 +458,44 @@ class AEVF_Processor {
 				}
 			)
 		);
-		$need = $target - count( $existing ) - count( $stored );
-		if ( count( $existing ) >= $target ) {
+		return array(
+			'target'   => $target,
+			'existing' => $existing,
+			'stored'   => $stored,
+			'need'     => max( 0, $target - count( $existing ) - count( $stored ) ),
+		);
+	}
+
+	/**
+	 * Pick videos for one post and store them.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param bool     $fresh   Drop the current picks and start over.
+	 * @param int|null $videos  Number of videos chosen in a bulk run (0 = the general setting), or null for the post's own number.
+	 * @return array|WP_Error Summary.
+	 */
+	public static function process_post( $post_id, $fresh = false, $videos = null ) {
+		$post = get_post( $post_id );
+		if ( ! $post || ! AEVF_Settings::post_in_scope( $post ) ) {
+			delete_post_meta( $post_id, '_aevf_status' );
+			return array( 'status' => 'out_of_scope' );
+		}
+
+		if ( null === $videos ) {
+			$per = AEVF_Settings::videos_for( $post_id );
+		} else {
+			$per = $videos ? $videos : (int) AEVF_Settings::get( 'videos_per_post' );
+		}
+		$all      = $fresh ? array() : self::stored( $post_id );
+		$plan     = self::plan( $post, $per, $all );
+		$existing = $plan['existing'];
+		$stored   = $plan['stored'];
+		$need     = $plan['need'];
+
+		if ( $plan['target'] < 1 ) {
+			return self::finish( $post_id, 'short', $all );
+		}
+		if ( count( $existing ) >= $plan['target'] ) {
 			return self::finish( $post_id, 'existing', $stored );
 		}
 		if ( $need < 1 ) {
@@ -503,18 +681,62 @@ class AEVF_Processor {
 	 * @param int $post_id Post ID.
 	 */
 	public static function remove_from_post( $post_id ) {
-		foreach ( array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error' ) as $key ) {
+		foreach ( self::RUN_META as $key ) {
 			delete_post_meta( $post_id, $key );
 		}
 	}
 
 	/**
-	 * Remove plugin videos from every post and stop any bulk run.
+	 * Query args for posts in a scope that have a given piece of plugin data.
+	 *
+	 * @param array  $scope Scope from make_scope().
+	 * @param string $key   Meta key that must exist.
+	 * @return array
 	 */
-	public static function remove_all() {
+	private static function handled_query( array $scope, $key ) {
+		$args               = self::bulk_query( $scope );
+		$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			array(
+				'key'     => $key,
+				'compare' => 'EXISTS',
+			),
+		);
+		return $args;
+	}
+
+	/**
+	 * How many posts in a scope have Embedwise videos.
+	 *
+	 * @param array $in Bulk form choices, see make_scope().
+	 * @return int
+	 */
+	public static function count_removable( array $in ) {
+		return self::count_posts( self::handled_query( self::make_scope( $in ), '_aevf_videos' ) );
+	}
+
+	/**
+	 * Remove plugin videos from the next few chosen posts and stop any bulk run.
+	 * Videos the author added to the content are never touched.
+	 *
+	 * @param array $in Bulk form choices, see make_scope().
+	 * @return array removed, left.
+	 */
+	public static function remove_step( array $in ) {
 		update_option( self::BULK_OPT, 0 );
-		foreach ( array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error' ) as $key ) {
-			delete_post_meta_by_key( $key );
+		$args = self::handled_query( self::make_scope( $in ), '_aevf_status' );
+		$q    = new WP_Query( array_merge( $args, array( 'posts_per_page' => self::REMOVE_BATCH ) ) );
+		array_map( array( __CLASS__, 'remove_from_post' ), $q->posts );
+
+		$left = self::count_posts( $args );
+		if ( ! $left && ( ! isset( $in['type'] ) || 'all' === $in['type'] ) ) {
+			// Drafts and posts outside the chosen categories.
+			foreach ( self::RUN_META as $key ) {
+				delete_post_meta_by_key( $key );
+			}
 		}
+		return array(
+			'removed' => count( $q->posts ),
+			'left'    => $left,
+		);
 	}
 }

@@ -5,7 +5,7 @@ Tags: youtube, video, embed, auto embed, engagement
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,10 +36,13 @@ The first video is the official one when there is one. For a game or a film that
 
 = Bulk tools =
 
-* Add videos to every matching post with one click, with a live progress screen. It keeps working in the background after you close the page.
-* Remove every plugin video from every post with one click. Nothing is written into your post content, so removal is instant and leaves no trace.
+* Choose which posts to cover: all of them, the last so many days or months, or just your latest articles.
+* Choose how many videos each post gets for that run, from 1 to 5.
+* See the cost first. Before you start, Embedwise tells you how many posts match, how many free searches the run will use and whether it finishes today.
+* Follow a progress bar while videos are added or removed, with a Stop button. If your server stops answering, it tells you and lets you try again.
+* Remove Embedwise videos from the same choice of posts. Nothing is written into your post content, so nothing is left behind, and videos you added yourself are never touched.
 * Add or remove videos for selected posts from the Posts list bulk actions menu.
-* New posts get videos automatically when they are published. You can turn this off.
+* New posts get videos by themselves within a few minutes of being published. You can turn this off.
 
 = Category rules =
 
@@ -51,11 +54,15 @@ Once a day the plugin rechecks videos picked more than a week ago. Videos that w
 
 = Stays inside the free YouTube quota =
 
-The YouTube Data API is free, with a default quota of 10,000 units a day. A search costs 100 units and video details cost 1, and searches are cached for a week. You set a daily budget (9,000 by default) and an amount kept back for new posts (1,500 by default). Bulk runs on old posts stop when they reach the reserve and carry on after the quota resets at midnight Pacific Time, so they never use up the quota your new posts need.
+Google gives every project 100 free YouTube searches a day. The dashboard shows how many are left and when they refill, with a countdown. Most posts need one search. Film and music posts can need two, and gaming posts up to three.
+
+Bulk runs leave some searches for the posts you publish today (15 by default). When the rest are used, the run pauses and carries on by itself after the refill at midnight Pacific Time. The same search is not repeated for a week.
+
+Google has no way for plugins to read your remaining quota, so Embedwise counts its own searches. If other sites use the same key, lower the daily number in Settings.
 
 = Easy setup =
 
-Embedwise has its own menu in the dashboard with four tabs: a Dashboard with live counts and the quota bar, Settings, a step-by-step API key guide with direct links into Google Cloud, and About & support. A "Test saved key" button confirms the key works before you start.
+Embedwise has its own menu in the dashboard with four tabs: a Dashboard with live counts, your remaining searches and the bulk tools, Settings, a step-by-step API key guide with direct links into Google Cloud, and About & support. A "Test saved key" button confirms the key works before you start.
 
 = Fast pages =
 
@@ -83,17 +90,25 @@ This plugin connects to services run by Google to find and show videos.
 2. Activate it.
 3. Open the new Embedwise menu in your dashboard and follow the API key guide tab. It walks you through creating a free key in Google Cloud, with a button for each step.
 4. Paste the key in the Settings tab, save, and click "Test saved key".
-5. On the Dashboard tab, click "Add videos to all matching posts", or just publish a new post.
+5. On the Dashboard tab, choose which posts to cover and click "Add videos", or just publish a new post.
 
 == Frequently Asked Questions ==
 
 = Is the YouTube API free? =
 
-Yes. You need a Google Cloud project with the YouTube Data API v3 enabled, but no billing account. The default quota is 10,000 units a day, which covers roughly 30 to 90 posts a day depending on how many searches each post needs. Google offers a free quota increase request if you need more.
+Yes. You need a Google Cloud project with the YouTube Data API v3 enabled, but no billing account. You get 100 searches a day, which covers roughly 30 to 100 posts depending on how many searches each one needs. You can ask Google for more in the Cloud console.
+
+= Is the free quota per day or per month? =
+
+Per day. It refills at midnight Pacific Time, and unused searches do not carry over. The dashboard shows the refill time in your own site's timezone.
+
+= I have 1,000 old posts. Do I have to do them all? =
+
+No. Pick the last 30 days, the last 3 months, your latest 30 articles or any other number, and choose how many videos each post gets. The number of searches it will use is shown before you start.
 
 = Does it change my post content? =
 
-No. Videos are stored separately and added when the post is displayed. Deactivating the plugin or using "Remove videos from all posts" takes them away completely.
+No. Videos are stored separately and added when the post is displayed. Deactivate the plugin or use "Remove videos" on the dashboard and they are gone.
 
 = Can adult or explicit videos appear? =
 
@@ -117,17 +132,31 @@ No. Searches run in the background or from the admin screen, never while a visit
 
 == Screenshots ==
 
-1. Dashboard: live counts, today's YouTube quota and the bulk add and remove buttons.
-2. Settings: API key with a test button, videos per post, words per video, categories, quota budget and blocked words.
+1. Dashboard: searches left today, the refill countdown, bulk options with the cost shown first, and a run in progress.
+2. Settings: API key with a test button, videos per post, words per video, categories, searches per day and blocked words.
 3. API key guide: step-by-step setup with a button that opens each Google Cloud page.
 4. About & support.
 
 == Changelog ==
 
+= 1.1.0 =
+* New: see how many free YouTube searches are left today and when they refill.
+* New: bulk add for the last so many days or months, or only your latest articles, with 1 to 5 videos per post.
+* New: the number of free searches a bulk run will use is shown before you start.
+* New: bulk remove for the same choice of posts.
+* New: progress bar for adding and removing, with a Stop button, and a clear message with a "Try again" button if your server stops answering.
+* New: option to go over posts already handled and bring them to a new number of videos.
+* Changed: the quota is counted in searches, 100 a day, to match Google's current free limit. Your saved budget and reserve are converted for you.
+* Fixed: posts published before an API key was added could be marked as failed. They now wait and get their videos once the key is saved.
+* Fixed: the background job and an open dashboard could work on the same post at once.
+
 = 1.0.0 =
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Shows your free searches left, adds bulk options by date or number of articles with the cost shown first, and a progress bar with Stop.
 
 = 1.0.0 =
 First release.

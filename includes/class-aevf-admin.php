@@ -25,7 +25,7 @@ class AEVF_Admin {
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'active_submenu' ) );
 
-		foreach ( array( 'bulk_start', 'bulk_step', 'bulk_stop', 'bulk_remove', 'post_refresh', 'post_drop', 'test_key' ) as $action ) {
+		foreach ( array( 'bulk_estimate', 'bulk_start', 'bulk_step', 'bulk_stop', 'bulk_remove', 'post_refresh', 'post_drop', 'test_key' ) as $action ) {
 			add_action( 'wp_ajax_aevf_' . $action, array( __CLASS__, 'ajax_' . $action ) );
 		}
 	}
@@ -62,13 +62,36 @@ class AEVF_Admin {
 			'aevf-admin',
 			'aevfAdmin',
 			array(
-				'ajax'  => admin_url( 'admin-ajax.php' ),
-				'nonce' => wp_create_nonce( 'aevf_admin' ),
-				'i18n'  => array(
-					'confirmRemove' => __( 'Remove all Embedwise videos from every post? Videos you added yourself stay.', 'embedwise-video-embeds-for-youtube' ),
+				'ajax'   => admin_url( 'admin-ajax.php' ),
+				'nonce'  => wp_create_nonce( 'aevf_admin' ),
+				'hasKey' => '' !== (string) AEVF_Settings::get( 'api_key' ),
+				'i18n'   => array(
+					/* translators: %s: number of posts */
+					'confirmRemove' => __( 'Remove the Embedwise videos from %s posts? Videos you added yourself stay.', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: %s: number of posts */
+					'add'           => __( 'Add videos (%s posts)', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: %s: number of posts */
+					'remove'        => __( 'Remove videos (%s posts)', 'embedwise-video-embeds-for-youtube' ),
+					'checking'      => __( 'Counting posts and searches...', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: hours, 2: minutes */
+					'refill'        => __( 'Refills in %1$s h %2$s min', 'embedwise-video-embeds-for-youtube' ),
 					'working'       => __( 'Working...', 'embedwise-video-embeds-for-youtube' ),
 					'done'          => __( 'All done. Every matching post has been processed.', 'embedwise-video-embeds-for-youtube' ),
-					'paused'        => __( 'Paused. It keeps going in the background every few minutes.', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: posts done, 2: posts in total */
+					'adding'        => __( 'Adding videos: %1$s of %2$s posts done', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: posts done, 2: posts in total */
+					'removing'      => __( 'Removing videos: %1$s of %2$s posts done', 'embedwise-video-embeds-for-youtube' ),
+					'removed'       => __( 'All done. The videos are removed.', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: posts done, 2: posts in total */
+					'stopped'       => __( 'Stopped after %1$s of %2$s posts. The posts already done stay as they are.', 'embedwise-video-embeds-for-youtube' ),
+					'busy'          => __( 'The background job is working on a post. Waiting for it to finish...', 'embedwise-video-embeds-for-youtube' ),
+					'slow'          => __( 'This post is taking longer than usual. Still working on it...', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: attempt number, 2: number of attempts */
+					'retrying'      => __( 'No answer from your server. Trying again (%1$s of %2$s)...', 'embedwise-video-embeds-for-youtube' ),
+					'stuck'         => __( 'It looks stuck: your server stopped answering. Nothing is lost. Click "Try again" to carry on, or Stop to end it here.', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: %s: error message */
+					'failing'       => __( 'Stopped because three posts in a row failed. YouTube said: %s', 'embedwise-video-embeds-for-youtube' ),
+					'expired'       => __( 'Your login session has expired. Reload this page and try again.', 'embedwise-video-embeds-for-youtube' ),
 					'error'         => __( 'Something went wrong. Try again in a moment.', 'embedwise-video-embeds-for-youtube' ),
 				),
 			)
@@ -89,9 +112,95 @@ class AEVF_Admin {
 			'error'     => AEVF_Processor::count_status( 'error' ),
 			'remaining' => AEVF_Processor::remaining(),
 			'running'   => (bool) get_option( AEVF_Processor::BULK_OPT ),
-			'used'      => AEVF_YouTube::usage(),
+			'total'     => (int) AEVF_Processor::scope()['total'],
+			'left'      => AEVF_YouTube::quota_left(),
 			'budget'    => AEVF_YouTube::budget(),
+			'reset'     => AEVF_YouTube::reset_time(),
 		);
+	}
+
+	/**
+	 * Countdown to the next quota refill.
+	 *
+	 * @return string
+	 */
+	private static function refill_text() {
+		$minutes = (int) ceil( max( 0, AEVF_YouTube::reset_time() - time() ) / 60 );
+		/* translators: 1: hours, 2: minutes */
+		return sprintf( __( 'Refills in %1$s h %2$s min', 'embedwise-video-embeds-for-youtube' ), (int) floor( $minutes / 60 ), $minutes % 60 );
+	}
+
+	/**
+	 * Plain-language cost of a bulk run, shown before it starts.
+	 *
+	 * @param array $e Result of AEVF_Processor::estimate().
+	 * @return string[] Lines.
+	 */
+	private static function estimate_lines( array $e ) {
+		if ( ! $e['posts'] ) {
+			return array( __( 'No posts are waiting in this selection. Tick "Include posts already handled" to go over them again.', 'embedwise-video-embeds-for-youtube' ) );
+		}
+		/* translators: %s: number of posts */
+		$lines = array( sprintf( _n( '%s post selected.', '%s posts selected.', $e['posts'], 'embedwise-video-embeds-for-youtube' ), number_format_i18n( $e['posts'] ) ) );
+		if ( $e['skipped'] ) {
+			/* translators: %s: number of posts */
+			$lines[0] .= ' ' . sprintf( _n( '%s needs no search (too short, or already has its videos).', '%s need no search (too short, or already have their videos).', $e['skipped'], 'embedwise-video-embeds-for-youtube' ), number_format_i18n( $e['skipped'] ) );
+		}
+		if ( ! $e['low'] ) {
+			$lines[] = __( 'This uses none of your daily quota.', 'embedwise-video-embeds-for-youtube' );
+			return $lines;
+		}
+
+		$today   = AEVF_YouTube::bulk_left();
+		$per_day = max( 1, AEVF_YouTube::budget() - (int) AEVF_Settings::get( 'reserve_searches' ) );
+		$lines[] = sprintf(
+			/* translators: 1: usual number of searches, 2: highest number of searches */
+			__( 'This uses about %1$s free searches out of your daily quota, or up to %2$s if the posts are about games, films or music.', 'embedwise-video-embeds-for-youtube' ),
+			number_format_i18n( $e['low'] ),
+			number_format_i18n( $e['high'] )
+		);
+		/* translators: %s: number of searches */
+		$line = sprintf( _n( 'You have %s search left for bulk runs today.', 'You have %s searches left for bulk runs today.', $today, 'embedwise-video-embeds-for-youtube' ), number_format_i18n( $today ) );
+		if ( $e['high'] <= $today ) {
+			$line .= ' ' . __( 'It finishes today.', 'embedwise-video-embeds-for-youtube' );
+		} elseif ( $e['low'] <= $today ) {
+			$line .= ' ' . __( 'It should finish today. Anything left over continues by itself after the refill.', 'embedwise-video-embeds-for-youtube' );
+		} else {
+			$days = (int) ceil( ( $e['low'] - $today ) / $per_day );
+			/* translators: %s: number of daily refills */
+			$line .= ' ' . sprintf( _n( 'The rest continues by itself after the next refill (about %s more day).', 'The rest continues by itself after each refill (about %s more days).', $days, 'embedwise-video-embeds-for-youtube' ), number_format_i18n( $days ) );
+		}
+		$lines[] = $line;
+		return $lines;
+	}
+
+	/**
+	 * Which posts the current bulk run covers.
+	 *
+	 * @return string
+	 */
+	private static function scope_label() {
+		$scope  = AEVF_Processor::scope();
+		$number = number_format_i18n( $scope['number'] );
+		switch ( $scope['type'] ) {
+			case 'days':
+				/* translators: %s: number of days */
+				$label = sprintf( _n( 'posts from the last %s day', 'posts from the last %s days', $scope['number'], 'embedwise-video-embeds-for-youtube' ), $number );
+				break;
+			case 'months':
+				/* translators: %s: number of months */
+				$label = sprintf( _n( 'posts from the last %s month', 'posts from the last %s months', $scope['number'], 'embedwise-video-embeds-for-youtube' ), $number );
+				break;
+			case 'latest':
+				/* translators: %s: number of articles */
+				$label = sprintf( _n( 'the latest %s article', 'the latest %s articles', $scope['number'], 'embedwise-video-embeds-for-youtube' ), $number );
+				break;
+			default:
+				$label = __( 'all posts', 'embedwise-video-embeds-for-youtube' );
+		}
+		$videos = $scope['videos'] ? $scope['videos'] : (int) AEVF_Settings::get( 'videos_per_post' );
+		/* translators: 1: which posts, 2: number of videos */
+		return sprintf( _n( 'Bulk run in progress: %1$s, up to %2$s video each. It keeps going in the background while this page is closed.', 'Bulk run in progress: %1$s, up to %2$s videos each. It keeps going in the background while this page is closed.', $videos, 'embedwise-video-embeds-for-youtube' ), $label, number_format_i18n( $videos ) );
 	}
 
 	/**
@@ -242,12 +351,12 @@ class AEVF_Admin {
 		$stats   = self::stats();
 		$last    = get_option( 'aevf_last_error' );
 		$recheck = get_option( 'aevf_last_recheck' );
-		$pct     = min( 100, round( 100 * $stats['used'] / max( 1, $stats['budget'] ) ) );
+		$pct     = min( 100, round( 100 * $stats['left'] / max( 1, $stats['budget'] ) ) );
 		?>
 		<section class="aevf-card">
 			<div class="aevf-card-head">
 				<h2><?php esc_html_e( 'Bulk tools', 'embedwise-video-embeds-for-youtube' ); ?></h2>
-				<p><?php esc_html_e( 'Add videos to your existing posts, or take them all away again. Runs keep going in the background when you close this page.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+				<p><?php esc_html_e( 'Add videos to your existing posts, or take them away again. Runs keep going in the background when you close this page.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 			</div>
 			<div class="aevf-stats" id="aevf-stats">
 				<?php self::stat( 'done', __( 'Posts with videos', 'embedwise-video-embeds-for-youtube' ), $stats['done'] ); ?>
@@ -259,26 +368,103 @@ class AEVF_Admin {
 			</div>
 			<div class="aevf-quota">
 				<div class="aevf-quota-label">
-					<span><?php esc_html_e( 'YouTube quota used today', 'embedwise-video-embeds-for-youtube' ); ?></span>
-					<strong id="aevf-quota-text"><?php echo esc_html( number_format_i18n( $stats['used'] ) . ' / ' . number_format_i18n( $stats['budget'] ) ); ?></strong>
+					<span><?php esc_html_e( 'Free YouTube searches left today', 'embedwise-video-embeds-for-youtube' ); ?></span>
+					<strong id="aevf-quota-text"><?php echo esc_html( number_format_i18n( $stats['left'] ) . ' / ' . number_format_i18n( $stats['budget'] ) ); ?></strong>
 				</div>
 				<div class="aevf-bar"><span id="aevf-quota-bar" style="width:<?php echo esc_attr( (string) $pct ); ?>%"></span></div>
+				<p class="aevf-refill">
+					<strong id="aevf-refill" data-reset="<?php echo esc_attr( (string) $stats['reset'] ); ?>"><?php echo esc_html( self::refill_text() ); ?></strong>
+					<?php
+					printf(
+						/* translators: %s: date and time */
+						esc_html__( '(%s, your site time)', 'embedwise-video-embeds-for-youtube' ),
+						esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $stats['reset'] ) )
+					);
+					?>
+				</p>
 				<p class="description">
 					<?php
 					printf(
-						/* translators: %s: number of quota units */
-						esc_html__( 'Bulk runs stop before the last %s units, which are kept for new posts, and carry on after the quota resets at midnight Pacific Time.', 'embedwise-video-embeds-for-youtube' ),
-						esc_html( number_format_i18n( (int) $s['new_reserve'] ) )
+						/* translators: 1: searches a day, 2: searches kept for new posts */
+						esc_html__( 'Google counts the free quota per day, not per month: %1$s searches, refilled every day at midnight Pacific Time. Bulk runs leave the last %2$s for posts you publish today. Searches made by other sites with the same key are not counted here.', 'embedwise-video-embeds-for-youtube' ),
+						esc_html( number_format_i18n( $stats['budget'] ) ),
+						esc_html( number_format_i18n( (int) $s['reserve_searches'] ) )
 					);
 					?>
 				</p>
 			</div>
-			<div class="aevf-actions">
-				<button type="button" class="aevf-btn aevf-btn-primary" id="aevf-bulk-start" <?php disabled( '' === $s['api_key'] ); ?>><?php esc_html_e( 'Add videos to all matching posts', 'embedwise-video-embeds-for-youtube' ); ?></button>
-				<button type="button" class="aevf-btn aevf-btn-light" id="aevf-bulk-stop" <?php disabled( ! $stats['running'] ); ?>><?php esc_html_e( 'Stop', 'embedwise-video-embeds-for-youtube' ); ?></button>
-				<button type="button" class="aevf-btn aevf-btn-danger" id="aevf-bulk-remove"><?php esc_html_e( 'Remove videos from all posts', 'embedwise-video-embeds-for-youtube' ); ?></button>
+
+			<div class="aevf-bulk" id="aevf-bulk-form">
+				<div class="aevf-field">
+					<label for="aevf-scope"><?php esc_html_e( 'Which posts', 'embedwise-video-embeds-for-youtube' ); ?></label>
+					<div class="aevf-scope-row">
+						<select id="aevf-scope">
+							<option value="all"><?php esc_html_e( 'All posts', 'embedwise-video-embeds-for-youtube' ); ?></option>
+							<option value="days" data-default="30"><?php esc_html_e( 'Posts from the last ... days', 'embedwise-video-embeds-for-youtube' ); ?></option>
+							<option value="months" data-default="3"><?php esc_html_e( 'Posts from the last ... months', 'embedwise-video-embeds-for-youtube' ); ?></option>
+							<option value="latest" data-default="30"><?php esc_html_e( 'The latest ... articles', 'embedwise-video-embeds-for-youtube' ); ?></option>
+						</select>
+						<input type="number" id="aevf-number" min="1" max="<?php echo esc_attr( (string) AEVF_Processor::MAX_LATEST ); ?>" value="30" aria-label="<?php esc_attr_e( 'How many', 'embedwise-video-embeds-for-youtube' ); ?>" hidden>
+					</div>
+				</div>
+				<div class="aevf-field">
+					<label for="aevf-videos"><?php esc_html_e( 'Videos in each post', 'embedwise-video-embeds-for-youtube' ); ?></label>
+					<select id="aevf-videos">
+						<option value="0">
+							<?php
+							/* translators: %s: number of videos */
+							echo esc_html( sprintf( __( 'Same as Settings (%s)', 'embedwise-video-embeds-for-youtube' ), number_format_i18n( (int) $s['videos_per_post'] ) ) );
+							?>
+						</option>
+						<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
+							<option value="<?php echo esc_attr( (string) $i ); ?>"><?php echo esc_html( number_format_i18n( $i ) ); ?></option>
+						<?php endfor; ?>
+					</select>
+				</div>
+				<label class="aevf-redo"><input type="checkbox" id="aevf-redo" value="1"> <?php esc_html_e( 'Include posts already handled, and bring them to this number of videos', 'embedwise-video-embeds-for-youtube' ); ?></label>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: %s: number of words */
+						esc_html__( 'Short posts get fewer videos: one for every %s words.', 'embedwise-video-embeds-for-youtube' ),
+						esc_html( number_format_i18n( (int) $s['words_per_video'] ) )
+					);
+					if ( ! empty( $s['categories'] ) ) {
+						echo ' ' . esc_html__( 'Only the categories ticked in Settings are used.', 'embedwise-video-embeds-for-youtube' );
+					}
+					?>
+				</p>
+				<div class="aevf-estimate" id="aevf-estimate" aria-live="polite"></div>
 			</div>
-			<p class="aevf-status" id="aevf-bulk-status" aria-live="polite"><?php echo $stats['running'] ? esc_html__( 'A bulk run is in progress. It keeps going in the background while this page is closed.', 'embedwise-video-embeds-for-youtube' ) : ''; ?></p>
+
+			<div class="aevf-actions">
+				<button type="button" class="aevf-btn aevf-btn-primary" id="aevf-bulk-start" <?php disabled( '' === $s['api_key'] ); ?>><?php esc_html_e( 'Add videos', 'embedwise-video-embeds-for-youtube' ); ?></button>
+				<button type="button" class="aevf-btn aevf-btn-light" id="aevf-bulk-stop" <?php disabled( ! $stats['running'] ); ?>><?php esc_html_e( 'Stop', 'embedwise-video-embeds-for-youtube' ); ?></button>
+				<button type="button" class="aevf-btn aevf-btn-danger" id="aevf-bulk-remove"><?php esc_html_e( 'Remove videos', 'embedwise-video-embeds-for-youtube' ); ?></button>
+			</div>
+			<div class="aevf-progress" id="aevf-progress" data-running="<?php echo $stats['running'] ? '1' : '0'; ?>" data-total="<?php echo esc_attr( (string) $stats['total'] ); ?>" data-left="<?php echo esc_attr( (string) $stats['remaining'] ); ?>" hidden>
+				<div class="aevf-progress-head">
+					<span class="aevf-spinner" aria-hidden="true"></span>
+					<strong id="aevf-progress-text"></strong>
+					<button type="button" class="aevf-btn aevf-btn-light" id="aevf-retry" hidden><?php esc_html_e( 'Try again', 'embedwise-video-embeds-for-youtube' ); ?></button>
+				</div>
+				<div class="aevf-bar" id="aevf-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="aevf-progress-text"><span id="aevf-progress-bar"></span></div>
+				<?php if ( $stats['running'] ) : ?>
+					<p class="description aevf-run-label"><?php echo esc_html( self::scope_label() ); ?></p>
+				<?php endif; ?>
+			</div>
+			<p class="aevf-status" id="aevf-bulk-status" aria-live="polite"></p>
+			<p class="aevf-auto">
+				<?php
+				if ( '' === $s['api_key'] ) {
+					esc_html_e( 'Add your YouTube API key in Settings to get started.', 'embedwise-video-embeds-for-youtube' );
+				} elseif ( $s['auto_new'] ) {
+					esc_html_e( 'New posts: on. Each post you publish gets its videos by itself within a few minutes.', 'embedwise-video-embeds-for-youtube' );
+				} else {
+					esc_html_e( 'New posts: off. Turn it on in Settings to add videos by itself when you publish.', 'embedwise-video-embeds-for-youtube' );
+				}
+				?>
+			</p>
 			<?php if ( is_array( $recheck ) && ! empty( $recheck['time'] ) ) : ?>
 				<p class="description">
 					<?php
@@ -335,7 +521,7 @@ class AEVF_Admin {
 			<?php settings_fields( 'aevf' ); ?>
 			<div class="aevf-card-head">
 				<h2><?php esc_html_e( 'Settings', 'embedwise-video-embeds-for-youtube' ); ?></h2>
-				<p><?php esc_html_e( 'Choose how many videos each post gets, where they appear and how much of your daily YouTube quota to use.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+				<p><?php esc_html_e( 'Choose how many videos each post gets, where they appear and how many of your free daily YouTube searches to use.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 			</div>
 			<table class="form-table" role="presentation">
 				<tr>
@@ -368,7 +554,7 @@ class AEVF_Admin {
 								<option value="<?php echo esc_attr( (string) $i ); ?>" <?php selected( (int) $s['videos_per_post'], $i ); ?>><?php echo esc_html( (string) $i ); ?></option>
 							<?php endfor; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'The first video is the official one (trailer or official video) when there is one. The rest are the most-watched relevant videos, gameplay from popular creators for games. Videos you added yourself count toward this number.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+						<p class="description"><?php esc_html_e( 'The first video is the official one (trailer or official video) when there is one. The rest are the most-watched relevant videos, gameplay from popular creators for games. Videos you added yourself count toward this number. Posts given their own number in a bulk run keep it.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -401,17 +587,17 @@ class AEVF_Admin {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="aevf-budget"><?php esc_html_e( 'Daily quota budget', 'embedwise-video-embeds-for-youtube' ); ?></label></th>
+					<th scope="row"><label for="aevf-budget"><?php esc_html_e( 'Searches per day', 'embedwise-video-embeds-for-youtube' ); ?></label></th>
 					<td>
-						<input type="number" id="aevf-budget" min="200" step="100" name="<?php echo esc_attr( $name ); ?>[daily_budget]" value="<?php echo esc_attr( (string) $s['daily_budget'] ); ?>" class="small-text">
-						<p class="description"><?php esc_html_e( 'Units the plugin may use per day. Keep it below your Google quota (10,000 by default).', 'embedwise-video-embeds-for-youtube' ); ?></p>
+						<input type="number" id="aevf-budget" min="1" name="<?php echo esc_attr( $name ); ?>[daily_searches]" value="<?php echo esc_attr( (string) $s['daily_searches'] ); ?>" class="small-text">
+						<p class="description"><?php esc_html_e( 'Google gives 100 free searches a day. Lower this if other sites share the same key, or raise it if Google has increased your quota.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="aevf-reserve"><?php esc_html_e( 'Keep for new posts', 'embedwise-video-embeds-for-youtube' ); ?></label></th>
 					<td>
-						<input type="number" id="aevf-reserve" min="0" step="100" name="<?php echo esc_attr( $name ); ?>[new_reserve]" value="<?php echo esc_attr( (string) $s['new_reserve'] ); ?>" class="small-text">
-						<p class="description"><?php esc_html_e( 'Units bulk runs on old posts never touch, so posts you publish today still get videos.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+						<input type="number" id="aevf-reserve" min="0" name="<?php echo esc_attr( $name ); ?>[reserve_searches]" value="<?php echo esc_attr( (string) $s['reserve_searches'] ); ?>" class="small-text">
+						<p class="description"><?php esc_html_e( 'Searches that bulk runs never touch, so posts you publish today still get videos.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -461,12 +647,12 @@ class AEVF_Admin {
 			),
 			array(
 				__( 'Paste it here and test it', 'embedwise-video-embeds-for-youtube' ),
-				__( 'Paste the key in the Settings tab, save, then click "Test saved key". A test costs 1 unit of your daily quota.', 'embedwise-video-embeds-for-youtube' ),
+				__( 'Paste the key in the Settings tab, save, then click "Test saved key". A test does not use any of your daily searches.', 'embedwise-video-embeds-for-youtube' ),
 				array( admin_url( 'admin.php?page=aevf&tab=settings' ), __( 'Go to Settings', 'embedwise-video-embeds-for-youtube' ) ),
 			),
 			array(
 				__( 'Add videos', 'embedwise-video-embeds-for-youtube' ),
-				__( 'On the Dashboard, click "Add videos to all matching posts" for your existing articles. New posts get videos on their own when they are published.', 'embedwise-video-embeds-for-youtube' ),
+				__( 'On the Dashboard, choose which existing posts to cover and click "Add videos". New posts get videos on their own when they are published.', 'embedwise-video-embeds-for-youtube' ),
 				array( admin_url( 'admin.php?page=aevf' ), __( 'Go to Dashboard', 'embedwise-video-embeds-for-youtube' ) ),
 			),
 		);
@@ -492,19 +678,18 @@ class AEVF_Admin {
 		<section class="aevf-card">
 			<div class="aevf-card-head">
 				<h2><?php esc_html_e( 'How the free quota works', 'embedwise-video-embeds-for-youtube' ); ?></h2>
-				<p><?php esc_html_e( 'Google gives every project 10,000 units a day for free. The plugin stays inside it on its own.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+				<p><?php esc_html_e( 'Google gives every project 100 free searches a day. The plugin stays inside that on its own.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 			</div>
 			<table class="widefat striped aevf-table">
-				<thead><tr><th><?php esc_html_e( 'What', 'embedwise-video-embeds-for-youtube' ); ?></th><th><?php esc_html_e( 'Cost', 'embedwise-video-embeds-for-youtube' ); ?></th></tr></thead>
+				<thead><tr><th><?php esc_html_e( 'What', 'embedwise-video-embeds-for-youtube' ); ?></th><th><?php esc_html_e( 'Searches', 'embedwise-video-embeds-for-youtube' ); ?></th></tr></thead>
 				<tbody>
-					<tr><td><?php esc_html_e( 'One search', 'embedwise-video-embeds-for-youtube' ); ?></td><td>100</td></tr>
-					<tr><td><?php esc_html_e( 'Details for up to 50 videos', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1</td></tr>
-					<tr><td><?php esc_html_e( 'A typical post', 'embedwise-video-embeds-for-youtube' ); ?></td><td>101</td></tr>
-					<tr><td><?php esc_html_e( 'A gaming post (trailer plus gameplay search)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>202</td></tr>
-					<tr><td><?php esc_html_e( 'Daily check of 200 posts for removed videos', 'embedwise-video-embeds-for-youtube' ); ?></td><td>~10</td></tr>
+					<tr><td><?php esc_html_e( 'A typical post', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1</td></tr>
+					<tr><td><?php esc_html_e( 'A film or music post (extra search for the official video)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1-2</td></tr>
+					<tr><td><?php esc_html_e( 'A gaming post (trailer and gameplay searches)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>2-3</td></tr>
+					<tr><td><?php esc_html_e( 'Daily check for removed videos', 'embedwise-video-embeds-for-youtube' ); ?></td><td>0</td></tr>
 				</tbody>
 			</table>
-			<p class="description"><?php esc_html_e( 'Searches are cached for a week. When the daily budget is spent, processing pauses and continues after midnight Pacific Time, when Google resets the quota. Need more? Google has a free quota increase form in the Cloud console under IAM & Admin > Quotas.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+			<p class="description"><?php esc_html_e( 'The quota is per day, not per month. When it is used up, processing pauses and continues by itself after midnight Pacific Time, when Google refills it. The same search is not repeated for a week. Looking up video details comes out of a separate pool of 10,000 a day, which the plugin barely touches. You can ask Google for more in the Cloud console under IAM & Admin > Quotas.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 		</section>
 		<?php
 	}
@@ -593,11 +778,44 @@ class AEVF_Admin {
 	}
 
 	/**
+	 * Choices from the bulk form. AEVF_Processor::make_scope() clamps them.
+	 *
+	 * @return array
+	 */
+	private static function bulk_input() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- checked in guard().
+		return array(
+			'type'   => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'all',
+			'number' => isset( $_POST['number'] ) ? absint( $_POST['number'] ) : 0,
+			'videos' => isset( $_POST['videos'] ) ? absint( $_POST['videos'] ) : 0,
+			'redo'   => isset( $_POST['redo'] ) ? absint( $_POST['redo'] ) : 0,
+		);
+		// phpcs:enable
+	}
+
+	/**
+	 * Posts and searches a bulk run would use.
+	 */
+	public static function ajax_bulk_estimate() {
+		self::guard();
+		$in       = self::bulk_input();
+		$estimate = AEVF_Processor::estimate( $in );
+		wp_send_json_success(
+			array(
+				'posts'     => $estimate['posts'],
+				'removable' => AEVF_Processor::count_removable( $in ),
+				'lines'     => self::estimate_lines( $estimate ),
+				'stats'     => self::stats(),
+			)
+		);
+	}
+
+	/**
 	 * Start a bulk run.
 	 */
 	public static function ajax_bulk_start() {
 		self::guard();
-		update_option( AEVF_Processor::BULK_OPT, 1 );
+		AEVF_Processor::start_bulk( self::bulk_input() );
 		wp_send_json_success( self::stats() );
 	}
 
@@ -620,6 +838,7 @@ class AEVF_Admin {
 				'stats'   => self::stats(),
 				'message' => $message,
 				'halt'    => $halt,
+				'busy'    => is_wp_error( $result ) && 'aevf_busy' === $result->get_error_code(),
 				'done'    => null === $result,
 			)
 		);
@@ -635,12 +854,12 @@ class AEVF_Admin {
 	}
 
 	/**
-	 * Remove plugin videos from every post.
+	 * Remove plugin videos from the next few chosen posts, for live progress.
 	 */
 	public static function ajax_bulk_remove() {
 		self::guard();
-		AEVF_Processor::remove_all();
-		wp_send_json_success( self::stats() );
+		$result = AEVF_Processor::remove_step( self::bulk_input() );
+		wp_send_json_success( array_merge( $result, array( 'stats' => self::stats() ) ) );
 	}
 
 	/**

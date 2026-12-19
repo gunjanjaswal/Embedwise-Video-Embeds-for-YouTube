@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php&logoColor=white" alt="PHP 7.4+">
   <img src="https://img.shields.io/badge/Tested%20up%20to-7.2-21759B?logo=wordpress&logoColor=white" alt="Tested up to 7.2">
   <img src="https://img.shields.io/badge/License-GPLv2%2B-3DA639?logo=gnu&logoColor=white" alt="License GPLv2+">
-  <img src="https://img.shields.io/badge/version-1.0.0-e11d48" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.1.0-e11d48" alt="Version 1.1.0">
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Write a post called **"GTA 6: Everything We Know About the Release Date"** with 
 
 It does the same for every other topic. A recipe post gets the most relevant cooking video first, then the most-watched ones. A music post leads with the official video.
 
-Nothing is written into your post content. Videos are stored separately and added when the post is shown, so you can remove every one of them with a single click.
+Nothing is written into your post content. Videos are stored separately and added when the post is shown, so you can take them away again whenever you like.
 
 ## What makes it different
 
@@ -64,8 +64,9 @@ Nothing is written into your post content. Videos are stored separately and adde
 | Adult content | Strict safe search, age-restricted excluded, blocked word list | Often unchecked |
 | Deleted videos | Found daily and replaced | Left as broken embeds |
 | Existing YouTube in the post | Detected, counted, never duplicated | Added again |
-| Removing videos | One click, nothing left behind | Edit every post by hand |
-| API quota | Budget, cache and a reserve for new posts | Runs out mid-afternoon |
+| Old posts | All, by date or your latest articles, with the cost shown first | All or nothing |
+| Removing videos | From all posts or just some, nothing left behind | Edit every post by hand |
+| API quota | Searches left and refill time on screen, plus a reserve for new posts | Runs out mid-afternoon |
 | Page speed | Thumbnail first, YouTube loads on click | Full player on every load |
 
 ## Features at a glance
@@ -85,10 +86,13 @@ Nothing is written into your post content. Videos are stored separately and adde
 - 🧩 YouTube videos you added yourself count toward the limit
 
 **Bulk and automation**
-- ⚡ Add videos to every matching post with a live progress screen
-- 🧹 Remove every plugin video from every post in one click
+- ⚡ Bulk add for all posts, the last so many days or months, or your latest articles
+- 🎚️ Pick 1 to 5 videos per post for each run
+- 🧮 See how many free searches a run will use before you start it
+- 📊 Progress bar with a Stop button, and a warning with "Try again" if the server stops answering
+- 🧹 Bulk remove for the same choice of posts
 - ☑️ Add or remove for selected posts from the Posts list
-- 🆕 New posts get videos automatically when published
+- 🆕 New posts get videos by themselves within a few minutes of publishing
 - 🗂️ Limit to chosen categories, or leave it on everywhere
 - 🔁 Daily check that drops and replaces deleted videos
 
@@ -160,41 +164,62 @@ Shorts, live and upcoming streams, private, unlisted, unprocessed and non-embedd
 
 ## Removed-video checks
 
-Once a day, Embedwise rechecks videos it picked more than a week ago, 50 videos per API call (1 unit each). Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+Once a day, Embedwise rechecks videos it picked more than a week ago. This uses none of your daily searches. Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+
+## Bulk runs
+
+You don't have to process a whole archive. On the dashboard, choose:
+
+- **Which posts:** all posts, the last N days, the last N months, or the latest N articles.
+- **Videos in each post:** the number from Settings, or 1 to 5 just for this run.
+- **Include posts already handled:** goes over finished posts again and brings them to the new number. Going down costs nothing, since the extra videos are simply no longer shown.
+
+Before you start, you see what it costs. For example:
+
+> 30 posts selected.
+> This uses about 30 free searches out of your daily quota, or up to 90 if the posts are about games, films or music.
+> You have 85 searches left for bulk runs today. It should finish today. Anything left over continues by itself after the refill.
+
+Working this out doesn't call YouTube, so checking different options is free. While it runs you get a progress bar and a Stop button. Close the page and it carries on in the background. If your server stops answering, Embedwise tries three more times, then says it's stuck and offers **Try again**.
+
+**Remove videos** uses the same choice of posts and has the same progress bar and Stop button. Videos you added yourself are never touched.
 
 ## Staying inside the free quota
 
-The YouTube Data API is free. The default quota is **10,000 units a day**.
+The YouTube Data API is free. Since June 2026 Google gives every project **100 searches a day**, counted separately from everything else. It's a daily limit, not a monthly one, and it refills at midnight Pacific Time.
 
-| Call | Cost |
+| What | Searches |
 |---|---|
-| Search | 100 units |
-| Video details (up to 50 videos) | 1 unit |
-| A gaming post (search + gameplay search + details) | about 202 units |
-| Most other posts (one search + details) | about 101 units |
-| Daily recheck of 200 posts | about 10 units |
+| A typical post | 1 |
+| A film or music post | 1 to 2 |
+| A gaming post (topic, trailer, gameplay) | 2 to 3 |
+| Posts that are too short or already have enough videos | 0 |
+| Daily check for removed videos | 0 |
+
+Looking up video details comes out of a separate pool of 10,000 a day, which Embedwise barely touches.
 
 How Embedwise keeps within it:
 
-- **Daily budget** (9,000 by default): the plugin never spends more than this, leaving headroom below Google's limit.
-- **Reserve for new posts** (1,500 by default): bulk runs on old posts stop when only the reserve is left, so posts you publish today still get videos.
+- **Searches left, on screen:** the dashboard shows how many remain today and counts down to the refill, in your site's timezone.
+- **Reserve for new posts** (15 by default): bulk runs stop when only the reserve is left, so posts you publish today still get videos.
+- **Picks up by itself:** a paused run carries on after the refill, day after day, until it's finished.
 - **Search cache:** identical searches are reused for a week at no cost.
-- **Pacific Time reset:** when the budget is spent, bulk runs pause and carry on after midnight Pacific Time, when Google resets the quota.
-- **No wasted calls:** posts that are too short, already have enough YouTube videos, or are switched off are skipped without any API call.
 
-With the defaults, a bulk run gets through roughly 35 to 75 old posts a day and keeps going every day until it's finished.
+With the defaults, a bulk run gets through roughly 30 to 85 old posts a day.
+
+Google has no way for a plugin to read your remaining quota, so Embedwise counts its own searches. If other sites share the same key, lower **Searches per day** in Settings.
 
 ## Screens
 
 <p align="center">
-  <img src=".wordpress-org/screenshot-1.png" alt="Embedwise dashboard with live counts, quota bar and bulk buttons" width="860">
+  <img src=".wordpress-org/screenshot-1.png" alt="Embedwise dashboard with searches left today, bulk options and a run in progress" width="860">
 </p>
 
 Embedwise gets its own **Embedwise** menu in wp-admin, with four tabs:
 
-- **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), today's quota bar, and the Add, Stop and Remove buttons.
-- **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, daily budget, new-post reserve and blocked words.
-- **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of what each call costs.
+- **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), searches left today with the refill countdown, the bulk options with their cost, and the Add, Stop and Remove buttons with a progress bar.
+- **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, searches per day, new-post reserve and blocked words.
+- **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of how many searches each kind of post needs.
 - **About & support:** author details, links and Ko-fi.
 
 **Editor sidebar (Embedwise box):** the picked videos with thumbnails, a remove button for each, your own search keywords, "Find videos now", and a switch to turn videos off for that post.
@@ -234,8 +259,8 @@ The plugin's **Embedwise > API key guide** tab walks through this with a button 
 | New posts | On | Add videos automatically when a post is first published. |
 | Lightweight player | On | Show the thumbnail and load YouTube only on click. |
 | Show caption | On | Video title and channel under each video. |
-| Daily quota budget | 9,000 | Most units the plugin uses per day. |
-| Keep for new posts | 1,500 | Units bulk runs on old posts never touch. |
+| Searches per day | 100 | Most searches the plugin makes per day. Lower it if other sites share the key. |
+| Keep for new posts | 15 | Searches that bulk runs never touch. |
 | Blocked words | (empty) | Extra words that rule a video out. Adult terms are always blocked. |
 
 ## For developers
@@ -250,6 +275,8 @@ Post meta used per post:
 | `_aevf_excluded` | Videos removed by hand, never picked again for this post |
 | `_aevf_disabled` | Videos switched off for this post |
 | `_aevf_keywords` | Custom search keywords |
+| `_aevf_per` | Number of videos chosen in a bulk run, instead of the general setting |
+| `_aevf_run` | Last bulk run that went over this post |
 
 Front-end markup is a `<figure class="aevf-video">` with a 16:9 `.aevf-frame`, so it's easy to restyle from your theme.
 
@@ -258,13 +285,13 @@ Front-end markup is a `<figure class="aevf-video">` with a 16:9 `.aevf-frame`, s
 <details>
 <summary><strong>Is the YouTube API really free?</strong></summary>
 
-Yes. You need a Google Cloud project with YouTube Data API v3 enabled, but no billing account. If 10,000 units a day isn't enough, Google has a free quota increase request.
+Yes. You need a Google Cloud project with YouTube Data API v3 enabled, but no billing account. If 100 searches a day isn't enough, you can ask Google for more in the Cloud console.
 </details>
 
 <details>
 <summary><strong>Does it edit my posts?</strong></summary>
 
-No. Videos are stored as post meta and added when the post is displayed. Deactivate the plugin or click "Remove videos from all posts" and they're gone, with nothing to clean up.
+No. Videos are stored as post meta and added when the post is displayed. Deactivate the plugin or use "Remove videos" on the dashboard and they're gone, with nothing to clean up.
 </details>
 
 <details>
@@ -288,7 +315,7 @@ No. Links, embeds, Shorts links and embed blocks are all detected. They count to
 <details>
 <summary><strong>Will a bulk run on 5,000 old posts use up my quota?</strong></summary>
 
-No. It stops at your daily budget, keeps the new-post reserve untouched, and continues the next day until it's done.
+No. It leaves the new-post reserve untouched, pauses when the rest is used, and continues the next day until it's done. If you don't want the whole archive, pick the last 30 days, the last 3 months or your latest articles instead.
 </details>
 
 <details>
@@ -319,6 +346,17 @@ Ideas welcome in [Issues](https://github.com/gunjanjaswal/Embedwise-Video-Embeds
 Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPress coding standards, and escape all output.
 
 ## Changelog
+
+### 1.1.0
+- See how many free YouTube searches are left today and when they refill.
+- Bulk add by last N days, last N months or latest N articles, with 1 to 5 videos per post.
+- The searches a bulk run will use are shown before it starts.
+- Bulk remove for the same choice of posts.
+- Progress bar with Stop for adding and removing, and a "Try again" button if the server stops answering.
+- Option to go over posts already handled and bring them to a new number of videos.
+- Quota is counted in searches, 100 a day, to match Google's current free limit. Saved settings are converted.
+- Fixed posts being marked as failed when published before an API key was added.
+- Fixed the background job and an open dashboard working on the same post at once.
 
 ### 1.0.0
 - First release.
