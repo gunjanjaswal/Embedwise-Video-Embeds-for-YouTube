@@ -17,11 +17,11 @@ plugin ZIP. On WordPress.org they live in the SVN `/assets/` folder, separate fr
 
 ## Getting them onto WordPress.org
 
-After the plugin is approved, these files go into the SVN `/assets/` directory:
+These files go into the SVN `/assets/` directory:
 
 ```
 svn co https://plugins.svn.wordpress.org/embedwise-video-embeds-for-youtube
 # copy this folder's files into embedwise-video-embeds-for-youtube/assets/
-svn add assets/*
-svn ci -m "Add plugin assets"
+svn add --force assets
+svn ci -m "Update plugin assets"
 ```

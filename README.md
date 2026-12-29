@@ -60,7 +60,7 @@ Nothing is written into your post content. Videos are stored separately and adde
 | | Embedwise | Typical auto-embed plugins |
 |---|---|---|
 | First video | Official trailer or official video | Whatever ranks first |
-| Other videos | Most-watched relevant videos, gameplay for games | Random or first results |
+| Other videos | The ones that fit the article best, gameplay for games. None if nothing fits | Random or first results |
 | Adult content | Strict safe search, age-restricted excluded, blocked word list | Often unchecked |
 | Deleted videos | Found daily and replaced | Left as broken embeds |
 | Existing YouTube in the post | Detected, counted, never duplicated | Added again |
@@ -77,6 +77,7 @@ Nothing is written into your post content. Videos are stored separately and adde
 - 🎮 Gameplay from popular creators for gaming posts
 - 🔑 Topic taken from the title, text and tags, or your Yoast SEO / Rank Math focus keyword
 - ✏️ Your own search keywords per post, from the editor sidebar
+- 📰 Optional: news only from international channels in English
 - 🚫 Never the same video twice in one post
 
 **Placement**
@@ -90,11 +91,12 @@ Nothing is written into your post content. Videos are stored separately and adde
 - 🎚️ Pick 1 to 5 videos per post for each run
 - 🧮 See how many free searches a run will use before you start it
 - 📊 Progress bar with a Stop button, and a warning with "Try again" if the server stops answering
+- 🔍 Check existing videos: takes off the ones that don't fit and finds better ones
 - 🧹 Bulk remove for the same choice of posts
 - ☑️ Add or remove for selected posts from the Posts list
 - 🆕 New posts get videos by themselves within a few minutes of publishing
 - 🗂️ Limit to chosen categories, or leave it on everywhere
-- 🔁 Daily check that drops and replaces deleted videos
+- 🔁 Daily check that replaces deleted videos and ones that don't fit
 
 **Safety and speed**
 - 🛡️ Strict safe search on every request
@@ -179,7 +181,7 @@ You don't have to process a whole archive. On the dashboard, choose:
 Before you start, you see what it costs. For example:
 
 > 30 posts selected.
-> This uses about 30 free searches out of your daily quota, or up to 90 if the posts are about games, films or music.
+> This uses about 30 free searches out of your daily quota, or up to 120 if the posts are about games, films or music.
 > You have 85 searches left for bulk runs today. It should finish today. Anything left over continues by itself after the refill.
 
 Working this out doesn't call YouTube, so checking different options is free. While it runs you get a progress bar and a Stop button. Close the page and it carries on in the background. If your server stops answering, Embedwise tries three more times, then says it's stuck and offers **Try again**.
@@ -192,11 +194,11 @@ The YouTube Data API is free. Since June 2026 Google gives every project **100 s
 
 | What | Searches |
 |---|---|
-| A typical post | 1 |
-| A film or music post | 1 to 2 |
-| A gaming post (topic, trailer, gameplay) | 2 to 3 |
+| A typical post (a second, broader search if nothing fits) | 1 to 2 |
+| A film or music post (extra search for the official video) | 1 to 3 |
+| A gaming post (trailer and gameplay searches) | 2 to 4 |
 | Posts that are too short or already have enough videos | 0 |
-| Daily check for removed videos | 0 |
+| Checking existing videos, and the daily check | 0 |
 
 Looking up video details comes out of a separate pool of 10,000 a day, which Embedwise barely touches.
 
@@ -296,7 +298,7 @@ Yes. You need a Google Cloud project with YouTube Data API v3 enabled, but no bi
 <details>
 <summary><strong>Does it edit my posts?</strong></summary>
 
-No. Videos are stored as post meta and added when the post is displayed. Deactivate the plugin or use "Remove videos" on the dashboard and they're gone, with nothing to clean up.
+No. Videos are stored as post meta and added when the post is displayed. Deactivating the plugin hides them, and they come back if you activate it again. To clear them for good, use "Remove videos" on the dashboard or delete the plugin.
 </details>
 
 <details>

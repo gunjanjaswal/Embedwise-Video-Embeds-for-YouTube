@@ -41,6 +41,7 @@ The first video is the official one when there is one. For a game or a film that
 * Choose how many videos each post gets for that run, from 1 to 5.
 * See the cost first. Before you start, Embedwise tells you how many posts match, how many free searches the run will use and whether it finishes today.
 * Follow a progress bar while videos are added or removed, with a Stop button. If your server stops answering, it tells you and lets you try again.
+* Check the videos already on those posts. The ones that do not fit are taken off and replaced.
 * Remove Embedwise videos from the same choice of posts. Nothing is written into your post content, so nothing is left behind, and videos you added yourself are never touched.
 * Add or remove videos for selected posts from the Posts list bulk actions menu.
 * New posts get videos by themselves within a few minutes of being published. You can turn this off.
@@ -111,7 +112,7 @@ No. Pick the last 30 days, the last 3 months, your latest 30 articles or any oth
 
 = Does it change my post content? =
 
-No. Videos are stored separately and added when the post is displayed. Deactivate the plugin or use "Remove videos" on the dashboard and they are gone.
+No. Videos are stored separately and added when the post is displayed. Use "Remove videos" on the dashboard to take them away again.
 
 = Can adult or explicit videos appear? =
 
@@ -144,7 +145,7 @@ No. Searches run in the background or from the admin screen, never while a visit
 == Screenshots ==
 
 1. Dashboard: searches left today, the refill countdown, bulk options with the cost shown first, and a check of existing videos in progress.
-2. Settings: API key with a test button, videos per post, words per video, categories, searches per day and blocked words.
+2. Settings: API key with a test button, videos per post, words per video, categories, searches per day, news videos and blocked words.
 3. API key guide: step-by-step setup with a button that opens each Google Cloud page.
 4. About & support.
 
