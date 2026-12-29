@@ -1,10 +1,16 @@
-/* Embedwise front-end player */
+/*
+ * Embedwise front-end player.
+ *
+ * Themes style every image, button and iframe in an article (margins, rounded
+ * corners, a coloured button on hover). Those rules would push the video down or
+ * tint it, some of them with !important, so the player sets its own the same way.
+ */
 .aevf-video {
 	margin: 1.75em 0;
 	max-width: 100%;
 }
 
-.aevf-frame {
+.aevf-video .aevf-frame {
 	position: relative;
 	width: 100%;
 	aspect-ratio: 16 / 9;
@@ -13,34 +19,50 @@
 	overflow: hidden;
 }
 
-.aevf-frame iframe,
-.aevf-lite {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	border: 0;
+.aevf-video .aevf-frame iframe,
+.aevf-video .aevf-frame .aevf-lite,
+.aevf-video .aevf-frame .aevf-lite:hover,
+.aevf-video .aevf-frame .aevf-lite:focus,
+.aevf-video .aevf-frame .aevf-lite:active {
+	position: absolute !important;
+	inset: 0 !important;
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	min-width: 0 !important;
+	min-height: 0 !important;
+	max-width: none !important;
+	max-height: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: #0f172a !important;
+	box-shadow: none !important;
+	transform: none !important;
 }
 
-.aevf-lite {
-	padding: 0;
-	margin: 0;
+.aevf-video .aevf-frame .aevf-lite {
 	cursor: pointer;
-	background: #0f172a;
 }
 
-.aevf-lite img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-	opacity: 0.92;
-	transition: opacity 0.2s ease;
+.aevf-video .aevf-frame .aevf-lite img {
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	max-width: none !important;
+	max-height: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	object-fit: cover !important;
+	transition: transform 0.3s ease;
 }
 
-.aevf-lite:hover img,
-.aevf-lite:focus-visible img {
-	opacity: 1;
+.aevf-video .aevf-lite:hover img {
+	transform: scale(1.02);
 }
 
 .aevf-play {
@@ -52,7 +74,7 @@
 	transform: translate(-50%, -50%);
 	border-radius: 14px;
 	background: rgba(15, 23, 42, 0.82);
-	transition: background 0.2s ease, transform 0.2s ease;
+	transition: background 0.2s ease;
 }
 
 .aevf-play::before {
@@ -69,12 +91,11 @@
 .aevf-lite:hover .aevf-play,
 .aevf-lite:focus-visible .aevf-play {
 	background: #e11d48;
-	transform: translate(-50%, -50%) scale(1.06);
 }
 
-.aevf-lite:focus-visible {
+.aevf-video .aevf-lite:focus-visible {
 	outline: 3px solid #e11d48;
-	outline-offset: 2px;
+	outline-offset: -3px;
 }
 
 .aevf-video figcaption {
@@ -90,4 +111,10 @@
 
 .aevf-channel::before {
 	content: "\00b7\00a0";
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.aevf-video .aevf-lite:hover img {
+		transform: none;
+	}
 }

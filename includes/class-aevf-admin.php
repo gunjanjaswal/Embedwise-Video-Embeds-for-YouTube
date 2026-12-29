@@ -25,7 +25,7 @@ class AEVF_Admin {
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'active_submenu' ) );
 
-		foreach ( array( 'bulk_estimate', 'bulk_start', 'bulk_step', 'bulk_stop', 'bulk_remove', 'post_refresh', 'post_drop', 'test_key' ) as $action ) {
+		foreach ( array( 'bulk_estimate', 'bulk_start', 'bulk_step', 'bulk_stop', 'bulk_remove', 'bulk_check', 'post_refresh', 'post_drop', 'test_key' ) as $action ) {
 			add_action( 'wp_ajax_aevf_' . $action, array( __CLASS__, 'ajax_' . $action ) );
 		}
 	}
@@ -72,6 +72,13 @@ class AEVF_Admin {
 					'add'           => __( 'Add videos (%s posts)', 'embedwise-video-embeds-for-youtube' ),
 					/* translators: %s: number of posts */
 					'remove'        => __( 'Remove videos (%s posts)', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: %s: number of posts */
+					'check'         => __( 'Check existing videos (%s posts)', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: 1: posts done, 2: posts in total */
+					'reviewing'     => __( 'Checking videos: %1$s of %2$s posts done', 'embedwise-video-embeds-for-youtube' ),
+					/* translators: %s: number of videos */
+					'reviewed'      => __( 'All done. Videos removed because they did not fit or are gone: %s. New ones for those posts are looked for in the background over the next hours.', 'embedwise-video-embeds-for-youtube' ),
+					'reviewedOk'    => __( 'All done. Every video still fits its post.', 'embedwise-video-embeds-for-youtube' ),
 					'checking'      => __( 'Counting posts and searches...', 'embedwise-video-embeds-for-youtube' ),
 					/* translators: 1: hours, 2: minutes */
 					'refill'        => __( 'Refills in %1$s h %2$s min', 'embedwise-video-embeds-for-youtube' ),
@@ -296,7 +303,7 @@ class AEVF_Admin {
 					<img class="aevf-logo" src="<?php echo esc_url( AEVF_URL . 'assets/img/logo.svg' ); ?>" alt="" width="68" height="68">
 					<div>
 						<p class="aevf-hero-title">Embed<span>wise</span> <span class="aevf-hero-for">Video Embeds for YouTube</span> <span class="aevf-pill">v<?php echo esc_html( AEVF_VERSION ); ?></span></p>
-						<p class="aevf-hero-sub"><?php esc_html_e( 'Relevant, safe YouTube videos placed through every article, picked from the post title.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+						<p class="aevf-hero-sub"><?php esc_html_e( 'Relevant, safe YouTube videos placed through every article, matched to what it is about.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 						<p class="aevf-hero-status">
 							<?php if ( $ready ) : ?>
 								<span class="aevf-chip aevf-chip-ok"><?php esc_html_e( 'API key connected', 'embedwise-video-embeds-for-youtube' ); ?></span>
@@ -440,8 +447,10 @@ class AEVF_Admin {
 			<div class="aevf-actions">
 				<button type="button" class="aevf-btn aevf-btn-primary" id="aevf-bulk-start" <?php disabled( '' === $s['api_key'] ); ?>><?php esc_html_e( 'Add videos', 'embedwise-video-embeds-for-youtube' ); ?></button>
 				<button type="button" class="aevf-btn aevf-btn-light" id="aevf-bulk-stop" <?php disabled( ! $stats['running'] ); ?>><?php esc_html_e( 'Stop', 'embedwise-video-embeds-for-youtube' ); ?></button>
+				<button type="button" class="aevf-btn aevf-btn-light" id="aevf-bulk-check" <?php disabled( '' === $s['api_key'] ); ?>><?php esc_html_e( 'Check existing videos', 'embedwise-video-embeds-for-youtube' ); ?></button>
 				<button type="button" class="aevf-btn aevf-btn-danger" id="aevf-bulk-remove"><?php esc_html_e( 'Remove videos', 'embedwise-video-embeds-for-youtube' ); ?></button>
 			</div>
+			<p class="description"><?php esc_html_e( '"Check existing videos" compares the videos already on the chosen posts with each article again. Videos that fit stay. Videos that do not fit are taken off straight away and replaced by better ones. Checking uses no searches, each post that needs a replacement uses one or two.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 			<div class="aevf-progress" id="aevf-progress" data-running="<?php echo $stats['running'] ? '1' : '0'; ?>" data-total="<?php echo esc_attr( (string) $stats['total'] ); ?>" data-left="<?php echo esc_attr( (string) $stats['remaining'] ); ?>" hidden>
 				<div class="aevf-progress-head">
 					<span class="aevf-spinner" aria-hidden="true"></span>
@@ -495,7 +504,7 @@ class AEVF_Admin {
 		<section class="aevf-features">
 			<?php
 			$features = array(
-				array( __( 'Official first', 'embedwise-video-embeds-for-youtube' ), __( 'Trailer or official video in slot one, then the most-watched relevant videos.', 'embedwise-video-embeds-for-youtube' ) ),
+				array( __( 'Official first', 'embedwise-video-embeds-for-youtube' ), __( 'Trailer or official video in slot one, then the videos that fit the article best.', 'embedwise-video-embeds-for-youtube' ) ),
 				array( __( 'Always safe', 'embedwise-video-embeds-for-youtube' ), __( 'Strict safe search, no age-restricted videos and a blocked word list.', 'embedwise-video-embeds-for-youtube' ) ),
 				array( __( 'Fits the article', 'embedwise-video-embeds-for-youtube' ), __( 'Spread evenly between paragraphs, fewer on short posts, never duplicated.', 'embedwise-video-embeds-for-youtube' ) ),
 				array( __( 'Self-healing', 'embedwise-video-embeds-for-youtube' ), __( 'Deleted or blocked videos are found daily and replaced.', 'embedwise-video-embeds-for-youtube' ) ),
@@ -554,7 +563,7 @@ class AEVF_Admin {
 								<option value="<?php echo esc_attr( (string) $i ); ?>" <?php selected( (int) $s['videos_per_post'], $i ); ?>><?php echo esc_html( (string) $i ); ?></option>
 							<?php endfor; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'The first video is the official one (trailer or official video) when there is one. The rest are the most-watched relevant videos, gameplay from popular creators for games. Videos you added yourself count toward this number. Posts given their own number in a bulk run keep it.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+						<p class="description"><?php esc_html_e( 'The first video is the official one (trailer or official video) when there is one. The rest are the videos that fit the article best, gameplay from popular creators for games. Videos you added yourself count toward this number. Posts given their own number in a bulk run keep it.', 'embedwise-video-embeds-for-youtube' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -683,10 +692,10 @@ class AEVF_Admin {
 			<table class="widefat striped aevf-table">
 				<thead><tr><th><?php esc_html_e( 'What', 'embedwise-video-embeds-for-youtube' ); ?></th><th><?php esc_html_e( 'Searches', 'embedwise-video-embeds-for-youtube' ); ?></th></tr></thead>
 				<tbody>
-					<tr><td><?php esc_html_e( 'A typical post', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1</td></tr>
-					<tr><td><?php esc_html_e( 'A film or music post (extra search for the official video)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1-2</td></tr>
-					<tr><td><?php esc_html_e( 'A gaming post (trailer and gameplay searches)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>2-3</td></tr>
-					<tr><td><?php esc_html_e( 'Daily check for removed videos', 'embedwise-video-embeds-for-youtube' ); ?></td><td>0</td></tr>
+					<tr><td><?php esc_html_e( 'A typical post (a second, broader search if nothing fits)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1-2</td></tr>
+					<tr><td><?php esc_html_e( 'A film or music post (extra search for the official video)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>1-3</td></tr>
+					<tr><td><?php esc_html_e( 'A gaming post (trailer and gameplay searches)', 'embedwise-video-embeds-for-youtube' ); ?></td><td>2-4</td></tr>
+					<tr><td><?php esc_html_e( 'Checking existing videos, and the daily check', 'embedwise-video-embeds-for-youtube' ); ?></td><td>0</td></tr>
 				</tbody>
 			</table>
 			<p class="description"><?php esc_html_e( 'The quota is per day, not per month. When it is used up, processing pauses and continues by itself after midnight Pacific Time, when Google refills it. The same search is not repeated for a week. Looking up video details comes out of a separate pool of 10,000 a day, which the plugin barely touches. You can ask Google for more in the Cloud console under IAM & Admin > Quotas.', 'embedwise-video-embeds-for-youtube' ); ?></p>
@@ -863,6 +872,18 @@ class AEVF_Admin {
 	}
 
 	/**
+	 * Check the videos on the next few chosen posts again, for live progress.
+	 */
+	public static function ajax_bulk_check() {
+		self::guard();
+		$result = AEVF_Processor::review_step( self::bulk_input(), isset( $_POST['since'] ) ? absint( $_POST['since'] ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in guard().
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		wp_send_json_success( array_merge( $result, array( 'stats' => self::stats() ) ) );
+	}
+
+	/**
 	 * Find (or re-find) videos for one post.
 	 */
 	public static function ajax_post_refresh() {
@@ -902,6 +923,7 @@ class AEVF_Admin {
 		} else {
 			update_post_meta( $post_id, '_aevf_videos', $videos );
 		}
+		AEVF_Processor::clear_cache( $post_id );
 		$excluded   = (array) get_post_meta( $post_id, '_aevf_excluded', true );
 		$excluded[] = $id;
 		update_post_meta( $post_id, '_aevf_excluded', array_values( array_unique( array_filter( $excluded ) ) ) );
@@ -931,8 +953,8 @@ class AEVF_Admin {
 			<p><label><input type="checkbox" name="aevf_disabled" value="1" <?php checked( $disabled ); ?>> <?php esc_html_e( 'No videos on this post', 'embedwise-video-embeds-for-youtube' ); ?></label></p>
 			<p>
 				<label for="aevf-keywords"><?php esc_html_e( 'Search keywords', 'embedwise-video-embeds-for-youtube' ); ?></label>
-				<input type="text" id="aevf-keywords" name="aevf_keywords" class="widefat" value="<?php echo esc_attr( $keywords ); ?>" placeholder="<?php echo esc_attr( AEVF_Picker::keywords_from_title( $post->post_title ) ); ?>">
-				<span class="description"><?php esc_html_e( 'Optional. Leave blank to use the title.', 'embedwise-video-embeds-for-youtube' ); ?></span>
+				<input type="text" id="aevf-keywords" name="aevf_keywords" class="widefat" value="<?php echo esc_attr( $keywords ); ?>" placeholder="<?php echo esc_attr( AEVF_Picker::title_topic( $post )['query'] ); ?>">
+				<span class="description"><?php esc_html_e( 'Optional, for example: strava year in sport 2026. Leave blank to use the title and article.', 'embedwise-video-embeds-for-youtube' ); ?></span>
 			</p>
 			<div class="aevf-box-list"><?php echo wp_kses_post( self::box_list( $post->ID ) ); ?></div>
 			<?php if ( 'publish' === $post->post_status ) : ?>

@@ -28,10 +28,11 @@ class AEVF_Processor {
 	const LOCK_OPT     = 'aevf_lock';
 	const LOCK_TIME    = 90;
 	const REMOVE_BATCH = 25;
+	const REVIEW_BATCH = 20;
 	const QUEUE_HOOK   = 'aevf_process_queue';
 	const RECHECK_HOOK = 'aevf_recheck';
 	const BATCH        = 5;
-	const POST_COST    = 3; // Most searches one post can need (games: topic, trailer, gameplay).
+	const POST_COST    = 4; // Most searches one post can need (games: topic, broader topic, trailer, gameplay).
 	const MAX_LATEST   = 1000;
 	const SCAN_LIMIT   = 300;
 	const RUN_META     = array( '_aevf_videos', '_aevf_status', '_aevf_checked', '_aevf_error', '_aevf_per', '_aevf_run' );
@@ -148,7 +149,8 @@ class AEVF_Processor {
 		}
 		// Old posts leave the searches kept back for new posts, so a bulk run can't
 		// starve today's new articles. Bulk work picks up again after the daily reset.
-		if ( $is_bulk && ( AEVF_YouTube::bulk_left() < 1 || AEVF_YouTube::quota_left() < min( self::POST_COST, AEVF_YouTube::budget() ) ) ) {
+		$is_old = $is_bulk || 'refill' === get_post_meta( $ids[0], '_aevf_status', true );
+		if ( $is_old && ( AEVF_YouTube::bulk_left() < 1 || AEVF_YouTube::quota_left() < min( self::POST_COST, AEVF_YouTube::budget() ) ) ) {
 			return new WP_Error( 'aevf_quota', __( 'Today\'s searches for bulk runs are used up (the rest are kept for new posts). The run continues by itself after the daily refill.', 'embedwise-video-embeds-for-youtube' ) );
 		}
 		if ( AEVF_YouTube::quota_left() < 1 ) {
@@ -264,9 +266,10 @@ class AEVF_Processor {
 	/**
 	 * Query args for queued and refill posts.
 	 *
+	 * @param string[] $status Statuses to include.
 	 * @return array
 	 */
-	private static function queued_query() {
+	private static function queued_query( array $status = array( 'queued', 'refill' ) ) {
 		return array_merge(
 			self::base_query(),
 			array(
@@ -274,7 +277,7 @@ class AEVF_Processor {
 					'relation' => 'AND',
 					array(
 						'key'     => '_aevf_status',
-						'value'   => array( 'queued', 'refill' ),
+						'value'   => $status,
 						'compare' => 'IN',
 					),
 					array(
@@ -339,7 +342,7 @@ class AEVF_Processor {
 	}
 
 	/**
-	 * Next posts to process: queued or refill first, then posts in the current bulk run.
+	 * Next posts to process: new posts first, then posts that lost a video, then the current bulk run.
 	 *
 	 * @param int  $limit   How many.
 	 * @param bool $is_bulk Set to true when the IDs come from a bulk run.
@@ -347,9 +350,14 @@ class AEVF_Processor {
 	 */
 	public static function next_ids( $limit, &$is_bulk = false ) {
 		$is_bulk = false;
-		$q       = new WP_Query( array_merge( self::queued_query(), array( 'posts_per_page' => $limit ) ) );
-		if ( ! empty( $q->posts ) || ! get_option( self::BULK_OPT ) ) {
-			return array_map( 'intval', $q->posts );
+		foreach ( array( 'queued', 'refill' ) as $status ) {
+			$q = new WP_Query( array_merge( self::queued_query( array( $status ) ), array( 'posts_per_page' => $limit ) ) );
+			if ( ! empty( $q->posts ) ) {
+				return array_map( 'intval', $q->posts );
+			}
+		}
+		if ( ! get_option( self::BULK_OPT ) ) {
+			return array();
 		}
 		$is_bulk = true;
 		$q       = new WP_Query( array_merge( self::bulk_query( self::scope() ), array( 'posts_per_page' => $limit ) ) );
@@ -503,7 +511,7 @@ class AEVF_Processor {
 		}
 
 		$exclude = array_merge( $existing, wp_list_pluck( $stored, 'id' ), (array) get_post_meta( $post_id, '_aevf_excluded', true ) );
-		$picked  = AEVF_Picker::pick( AEVF_Picker::keywords_for( $post_id ), $need, array_filter( $exclude ) );
+		$picked  = AEVF_Picker::pick( AEVF_Picker::topic_for( $post ), $need, array_filter( $exclude ) );
 		if ( is_wp_error( $picked ) ) {
 			return $picked;
 		}
@@ -521,6 +529,7 @@ class AEVF_Processor {
 	 * @return array
 	 */
 	private static function finish( $post_id, $status, array $videos ) {
+		$before = wp_list_pluck( self::stored( $post_id ), 'id' );
 		if ( empty( $videos ) ) {
 			delete_post_meta( $post_id, '_aevf_videos' );
 		} else {
@@ -529,6 +538,9 @@ class AEVF_Processor {
 		update_post_meta( $post_id, '_aevf_status', $status );
 		update_post_meta( $post_id, '_aevf_checked', time() );
 		delete_post_meta( $post_id, '_aevf_error' );
+		if ( wp_list_pluck( $videos, 'id' ) !== $before ) {
+			self::clear_cache( $post_id );
+		}
 		return array(
 			'status' => $status,
 			'videos' => count( $videos ),
@@ -568,9 +580,7 @@ class AEVF_Processor {
 	}
 
 	/**
-	 * Daily cron: recheck videos picked over a week ago. Removed, private, blocked or
-	 * age-restricted videos are dropped and the post is queued for a replacement.
-	 * Titles and view counts are refreshed, so stored YouTube data never goes stale.
+	 * Daily cron: check videos picked over a week ago again, see review().
 	 *
 	 * @return array Summary.
 	 */
@@ -601,40 +611,9 @@ class AEVF_Processor {
 			)
 		);
 
-		$posts = array();
-		$ids   = array();
-		foreach ( $q->posts as $post_id ) {
-			$posts[ $post_id ] = self::stored( $post_id );
-			$ids               = array_merge( $ids, wp_list_pluck( $posts[ $post_id ], 'id' ) );
-		}
-		if ( empty( $ids ) ) {
-			return array( 'checked' => 0, 'removed' => 0 );
-		}
-
-		$details = AEVF_YouTube::videos( $ids );
-		if ( is_wp_error( $details ) ) {
-			return array( 'error' => $details->get_error_message() );
-		}
-
-		$removed = 0;
-		foreach ( $posts as $post_id => $videos ) {
-			$keep = array();
-			foreach ( $videos as $v ) {
-				if ( isset( $details[ $v['id'] ] ) && AEVF_Picker::is_usable( $details[ $v['id'] ] ) ) {
-					$keep[] = array_merge( $v, AEVF_Picker::shape( $details[ $v['id'] ], isset( $v['rank'] ) ? $v['rank'] : 0 ) );
-				} else {
-					++$removed;
-				}
-			}
-			if ( count( $keep ) < count( $videos ) ) {
-				update_post_meta( $post_id, '_aevf_status', 'refill' );
-			}
-			if ( empty( $keep ) ) {
-				delete_post_meta( $post_id, '_aevf_videos' );
-			} else {
-				update_post_meta( $post_id, '_aevf_videos', $keep );
-			}
-			update_post_meta( $post_id, '_aevf_checked', time() );
+		$result = self::review( $q->posts );
+		if ( is_wp_error( $result ) ) {
+			return array( 'error' => $result->get_error_message() );
 		}
 
 		// Posts where nothing was found get another try after 30 days.
@@ -667,12 +646,78 @@ class AEVF_Processor {
 			'aevf_last_recheck',
 			array(
 				'time'    => time(),
-				'checked' => count( $ids ),
-				'removed' => $removed,
+				'checked' => $result['checked'],
+				'removed' => $result['removed'],
 			),
 			false
 		);
+		return $result;
+	}
+
+	/**
+	 * Check the videos of some posts again, without using any searches. Videos that are
+	 * gone, blocked or do not fit the post are dropped and the post waits for new ones.
+	 * Titles and view counts are refreshed, so stored YouTube data never goes stale.
+	 *
+	 * @param int[] $post_ids Post IDs.
+	 * @return array|WP_Error checked, removed (videos).
+	 */
+	private static function review( array $post_ids ) {
+		$posts = array();
+		$ids   = array();
+		foreach ( $post_ids as $post_id ) {
+			$posts[ $post_id ] = self::stored( $post_id );
+			$ids               = array_merge( $ids, wp_list_pluck( $posts[ $post_id ], 'id' ) );
+		}
+		$details = AEVF_YouTube::videos( $ids );
+		if ( is_wp_error( $details ) ) {
+			return $details;
+		}
+
+		$removed = 0;
+		foreach ( $posts as $post_id => $videos ) {
+			$topic = AEVF_Picker::topic_for( $post_id );
+			$keep  = array();
+			foreach ( $videos as $v ) {
+				$now = isset( $details[ $v['id'] ] ) ? $details[ $v['id'] ] : null;
+				if ( $now && AEVF_Picker::is_usable( $now ) && AEVF_Picker::fits( $now, $topic ) ) {
+					$keep[] = AEVF_Picker::shape( $now, $topic );
+				}
+			}
+			$gone     = count( $videos ) - count( $keep );
+			$removed += $gone;
+			self::finish( $post_id, $gone ? 'refill' : (string) get_post_meta( $post_id, '_aevf_status', true ), $keep );
+		}
 		return array( 'checked' => count( $ids ), 'removed' => $removed );
+	}
+
+	/**
+	 * Check the videos of the next few chosen posts again.
+	 *
+	 * @param array $in    Bulk form choices, see make_scope().
+	 * @param int   $since When this check started; posts checked after that are done.
+	 * @return array|WP_Error since, posts, removed (videos), left (posts).
+	 */
+	public static function review_step( array $in, $since ) {
+		$since                = $since ? $since : time();
+		$args                 = self::handled_query( self::make_scope( $in ), '_aevf_videos' );
+		$args['meta_query'][] = array(
+			'key'     => '_aevf_checked',
+			'value'   => $since,
+			'compare' => '<',
+			'type'    => 'NUMERIC',
+		);
+		$q      = new WP_Query( array_merge( $args, array( 'posts_per_page' => self::REVIEW_BATCH ) ) );
+		$result = self::review( array_map( 'intval', $q->posts ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return array(
+			'since'   => $since,
+			'posts'   => count( $q->posts ),
+			'removed' => $result['removed'],
+			'left'    => self::count_posts( $args ),
+		);
 	}
 
 	/**
@@ -681,9 +726,37 @@ class AEVF_Processor {
 	 * @param int $post_id Post ID.
 	 */
 	public static function remove_from_post( $post_id ) {
+		$had = self::stored( $post_id );
 		foreach ( self::RUN_META as $key ) {
 			delete_post_meta( $post_id, $key );
 		}
+		if ( $had ) {
+			self::clear_cache( $post_id );
+		}
+	}
+
+	/**
+	 * Drop a post from page caches, so visitors see its videos change straight away.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function clear_cache( $post_id ) {
+		clean_post_cache( $post_id );
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- hooks of the cache plugins.
+		do_action( 'litespeed_purge_post', $post_id );
+		do_action( 'cache_enabler_clear_page_cache_by_post', $post_id );
+		// phpcs:enable
+		foreach ( array( 'rocket_clean_post', 'w3tc_flush_post', 'wpsc_delete_post_cache', 'wpfc_clear_post_cache_by_id' ) as $clear ) {
+			if ( function_exists( $clear ) ) {
+				$clear( $post_id );
+			}
+		}
+		/**
+		 * Fires when the videos of a post change, for example to clear a CDN.
+		 *
+		 * @param int $post_id Post ID.
+		 */
+		do_action( 'aevf_videos_changed', $post_id );
 	}
 
 	/**

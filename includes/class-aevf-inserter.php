@@ -18,6 +18,7 @@ class AEVF_Inserter {
 	public static function init() {
 		add_filter( 'the_content', array( __CLASS__, 'filter_content' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
+		add_filter( 'script_loader_tag', array( __CLASS__, 'load_now' ), 10, 2 );
 	}
 
 	/**
@@ -26,6 +27,17 @@ class AEVF_Inserter {
 	public static function register_assets() {
 		wp_register_style( 'aevf-front', AEVF_URL . 'assets/css/front.css', array(), AEVF_VERSION );
 		wp_register_script( 'aevf-front', AEVF_URL . 'assets/js/front.js', array(), AEVF_VERSION, true );
+	}
+
+	/**
+	 * Ask speed plugins not to hold the player script back, or the first click does nothing.
+	 *
+	 * @param string $tag    Script tag.
+	 * @param string $handle Script handle.
+	 * @return string
+	 */
+	public static function load_now( $tag, $handle ) {
+		return 'aevf-front' === $handle ? str_replace( '<script ', '<script data-no-optimize="1" data-no-defer="1" data-cfasync="false" nowprocket ', $tag ) : $tag;
 	}
 
 	/**
@@ -177,7 +189,7 @@ class AEVF_Inserter {
 				esc_attr( $title ),
 				/* translators: %s: video title */
 				esc_attr( sprintf( __( 'Play video: %s', 'embedwise-video-embeds-for-youtube' ), $title ) ),
-				esc_url( 'https://i.ytimg.com/vi/' . rawurlencode( $id ) . '/hqdefault.jpg' ),
+				esc_url( 'https://i.ytimg.com/vi/' . rawurlencode( $id ) . '/' . ( isset( $video['thumb'] ) && 'sddefault' === $video['thumb'] ? 'sddefault' : 'hqdefault' ) . '.jpg' ),
 				esc_url( $watch ),
 				esc_html( $title )
 			);

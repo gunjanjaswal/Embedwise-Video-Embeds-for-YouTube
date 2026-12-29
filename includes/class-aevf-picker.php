@@ -1,7 +1,7 @@
 <?php
 /**
- * Picks videos for a post: keywords from the title, a topic profile, then
- * one "official" slot followed by the most-watched relevant videos.
+ * Picks videos for a post: search for its topic, keep the videos that fit, then
+ * one "official" slot followed by the best matches.
  *
  * @package AEVF
  */
@@ -11,26 +11,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AEVF_Picker {
-
-	/**
-	 * Dominant YouTube category of the current search, set by profile().
-	 *
-	 * @var string
-	 */
-	private static $dominant = '';
-
-	/**
-	 * Words dropped from titles before searching.
-	 *
-	 * @var string[]
-	 */
-	private static $stop = array(
-		'a', 'an', 'the', 'and', 'or', 'but', 'of', 'to', 'in', 'on', 'at', 'for', 'with', 'from', 'by', 'about', 'into', 'over',
-		'is', 'are', 'was', 'were', 'be', 'been', 'it', 'its', 'this', 'that', 'these', 'those', 'you', 'your', 'we', 'our', 'i', 'my',
-		'what', 'why', 'how', 'when', 'where', 'who', 'which', 'here', 'there', 'everything', 'know', 'need', 'all', 'just', 'so',
-		'do', 'does', 'did', 'can', 'will', 'should', 'could', 'would', 'get', 'got', 'has', 'have', 'had', 'more', 'most', 'very',
-		'best', 'top', 'new', 'latest', 'ultimate', 'complete', 'guide', 'review', 'explained', 'things', 'ways', 'tips', 'vs',
-	);
 
 	/**
 	 * Terms that rule a video out. Strict safe search does most of the work; this is a second net.
@@ -44,119 +24,96 @@ class AEVF_Picker {
 	);
 
 	/**
-	 * Search keywords for a post. A per-post override or an SEO focus keyword wins over the title.
+	 * What to search for and match against. Keywords typed for the post or an SEO
+	 * focus keyword win over the title.
 	 *
-	 * @param int $post_id Post ID.
-	 * @return string
+	 * @param int|WP_Post $post Post.
+	 * @return array Topic from AEVF_Topic::build(), plus query.
 	 */
-	public static function keywords_for( $post_id ) {
-		$custom = trim( (string) get_post_meta( $post_id, '_aevf_keywords', true ) );
-		if ( '' !== $custom ) {
-			return $custom;
-		}
+	public static function topic_for( $post ) {
+		$post   = get_post( $post );
+		$custom = trim( (string) get_post_meta( $post->ID, '_aevf_keywords', true ) );
 		foreach ( array( '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ) as $key ) {
-			$focus = trim( (string) get_post_meta( $post_id, $key, true ) );
-			if ( '' !== $focus ) {
-				$focus = explode( ',', $focus );
-				return trim( $focus[0] );
+			if ( '' === $custom ) {
+				$focus  = explode( ',', (string) get_post_meta( $post->ID, $key, true ) );
+				$custom = trim( $focus[0] );
 			}
 		}
-		return self::keywords_from_title( get_the_title( $post_id ) );
+		if ( '' !== $custom ) {
+			return array( 'query' => $custom ) + AEVF_Topic::build( $custom, '', '', true );
+		}
+		return self::title_topic( $post );
 	}
 
 	/**
-	 * Strip a title down to its subject words.
+	 * Topic taken from the title and content alone.
 	 *
-	 * @param string $title Post title.
-	 * @return string
+	 * @param WP_Post $post Post.
+	 * @return array Topic from AEVF_Topic::build(), plus query and broad (a shorter query).
 	 */
-	public static function keywords_from_title( $title ) {
-		$title = html_entity_decode( wp_strip_all_tags( (string) $title ), ENT_QUOTES, 'UTF-8' );
-		$title = preg_replace( '/\s[|:\x{2013}\x{2014}-]\s.*$/u', '', $title ); // Drop " | Site name" style tails.
-		$title = function_exists( 'mb_strtolower' ) ? mb_strtolower( $title, 'UTF-8' ) : strtolower( $title );
-		$title = preg_replace( "/[\x{2019}']s\b/u", '', $title );
-		$words = preg_split( '/[^\p{L}\p{N}]+/u', $title, -1, PREG_SPLIT_NO_EMPTY );
-		$keep  = array();
-		foreach ( $words as $w ) {
-			if ( ! in_array( $w, self::$stop, true ) && ! preg_match( '/^(19|20)\d\d$/', $w ) ) {
-				$keep[] = $w;
-			}
-		}
-		if ( empty( $keep ) ) {
-			$keep = array_slice( $words, 0, 6 );
-		}
-		return implode( ' ', array_slice( $keep, 0, 6 ) );
+	public static function title_topic( $post ) {
+		$tags  = wp_get_post_tags( $post->ID, array( 'fields' => 'names' ) );
+		$topic = AEVF_Topic::build( $post->post_title, $post->post_content, is_array( $tags ) ? implode( ' ', $tags ) : '' );
+		return array(
+			'query' => AEVF_Topic::query( $topic ),
+			'broad' => AEVF_Topic::query( $topic, 1 ),
+		) + $topic;
 	}
 
 	/**
 	 * Choose videos for a post.
 	 *
-	 * @param string   $keywords Search terms.
-	 * @param int      $count    How many to pick.
-	 * @param string[] $exclude  Video IDs already in the post.
+	 * @param array    $topic   Result of topic_for().
+	 * @param int      $count   How many to pick.
+	 * @param string[] $exclude Video IDs already in the post.
 	 * @return array|WP_Error Picked videos (stored shape), may be fewer than $count.
 	 */
-	public static function pick( $keywords, $count, array $exclude = array() ) {
-		$keywords = trim( (string) $keywords );
-		if ( '' === $keywords || $count < 1 ) {
+	public static function pick( array $topic, $count, array $exclude = array() ) {
+		if ( '' === $topic['query'] || $count < 1 ) {
 			return array();
 		}
 
-		$pool = self::fetch_pool( $keywords );
-		if ( is_wp_error( $pool ) ) {
+		$pool = self::fetch_pool( $topic['query'], $topic );
+		if ( ! $pool && isset( $topic['broad'] ) && $topic['broad'] !== $topic['query'] ) {
+			$pool = self::fetch_pool( $topic['broad'], $topic ); // Nothing fits: ask for the main word only.
+		}
+		if ( is_wp_error( $pool ) || ! $pool ) {
 			return $pool;
 		}
 		$profile = self::profile( $pool );
 		$picked  = array();
 
-		// Slot 1: the official video (trailer, music video, or the top relevant result).
-		$official = self::best( $pool, $keywords, array_merge( $exclude, array_keys( $picked ) ), self::official_words( $profile ) );
+		// Slot 1: the official video (trailer or music video), when the post is about one.
+		$official = self::official( $pool, $exclude, $profile );
 		if ( ! $official && 'general' !== $profile ) {
-			$more = self::fetch_pool( $keywords . ' ' . self::official_query( $profile ) );
+			$more = self::fetch_pool( $topic['query'] . ' ' . self::official_query( $profile ), $topic );
 			if ( ! is_wp_error( $more ) ) {
 				$pool    += $more;
-				$official = self::best( $more, $keywords, $exclude, self::official_words( $profile ) );
+				$official = self::official( $more, $exclude, $profile );
 			}
-		}
-		if ( ! $official ) {
-			$official = self::first_relevant( $pool, $keywords, $exclude );
 		}
 		if ( $official ) {
 			$picked[ $official['id'] ] = $official;
 		}
 
-		// Remaining slots: most-watched relevant videos. For games, gameplay from popular creators.
+		// For games, fill up with gameplay from popular creators.
 		if ( count( $picked ) < $count && 'gaming' === $profile ) {
-			$gameplay = self::fetch_pool( $keywords . ' gameplay' );
+			$gameplay = self::fetch_pool( $topic['query'] . ' gameplay', $topic );
 			if ( ! is_wp_error( $gameplay ) ) {
-				while ( count( $picked ) < $count ) {
-					$next = self::best( $gameplay, $keywords, array_merge( $exclude, array_keys( $picked ) ), array() );
-					if ( ! $next ) {
-						break;
-					}
-					$picked[ $next['id'] ] = $next;
-				}
-				$pool += $gameplay;
+				$picked = self::fill( $picked, $gameplay, $count, $exclude );
 			}
 		}
-		while ( count( $picked ) < $count ) {
-			$next = self::best( $pool, $keywords, array_merge( $exclude, array_keys( $picked ) ), array() );
-			if ( ! $next ) {
-				break;
-			}
-			$picked[ $next['id'] ] = $next;
-		}
-
-		return array_values( $picked );
+		return array_values( self::fill( $picked, $pool, $count, $exclude ) );
 	}
 
 	/**
-	 * Search, then load details and keep only safe, embeddable, relevant videos.
+	 * Search, then load details and keep only safe, embeddable videos that fit the topic.
 	 *
 	 * @param string $query Search terms.
+	 * @param array  $topic Topic.
 	 * @return array|WP_Error Videos (stored shape) keyed by ID, in relevance order.
 	 */
-	private static function fetch_pool( $query ) {
+	private static function fetch_pool( $query, array $topic ) {
 		$ids = AEVF_YouTube::search( $query, 25 );
 		if ( is_wp_error( $ids ) ) {
 			return $ids;
@@ -169,12 +126,39 @@ class AEVF_Picker {
 			return $details;
 		}
 		$pool = array();
-		foreach ( $ids as $rank => $id ) {
-			if ( isset( $details[ $id ] ) && self::is_usable( $details[ $id ] ) ) {
-				$pool[ $id ] = self::shape( $details[ $id ], $rank );
+		foreach ( $ids as $id ) {
+			if ( isset( $details[ $id ] ) && self::is_usable( $details[ $id ] ) && self::fits( $details[ $id ], $topic ) ) {
+				$pool[ $id ] = self::shape( $details[ $id ], $topic );
 			}
 		}
 		return $pool;
+	}
+
+	/**
+	 * How well a video resource matches a topic.
+	 *
+	 * @param array $v     Video resource.
+	 * @param array $topic Topic.
+	 * @return float
+	 */
+	private static function score( array $v, array $topic ) {
+		$s = isset( $v['snippet'] ) ? $v['snippet'] : array();
+		return AEVF_Topic::score(
+			$topic,
+			isset( $s['title'] ) ? $s['title'] : '',
+			( isset( $s['description'] ) ? substr( (string) $s['description'], 0, 600 ) : '' ) . ' ' . implode( ' ', isset( $s['tags'] ) ? (array) $s['tags'] : array() )
+		);
+	}
+
+	/**
+	 * Whether a video is about the topic.
+	 *
+	 * @param array $v     Video resource.
+	 * @param array $topic Topic.
+	 * @return bool
+	 */
+	public static function fits( array $v, array $topic ) {
+		return self::score( $v, $topic ) >= AEVF_Topic::MIN_SCORE;
 	}
 
 	/**
@@ -202,7 +186,7 @@ class AEVF_Picker {
 		}
 		$seconds = self::duration_seconds( isset( $details['duration'] ) ? $details['duration'] : '' );
 		if ( $seconds < 60 || $seconds > 4 * HOUR_IN_SECONDS ) {
-			return false; // Skips Shorts and very long streams.
+			return false; // Skips very short clips and very long streams.
 		}
 
 		$text = strtolower(
@@ -210,6 +194,9 @@ class AEVF_Picker {
 			( isset( $snippet['description'] ) ? substr( (string) $snippet['description'], 0, 500 ) : '' ) . ' ' .
 			implode( ' ', isset( $snippet['tags'] ) ? (array) $snippet['tags'] : array() )
 		);
+		if ( $seconds <= 3 * MINUTE_IN_SECONDS && preg_match( '/#[a-z]*shorts?\b/', $text ) ) {
+			return false; // Shorts can run for up to three minutes.
+		}
 		foreach ( self::blocked_terms() as $term ) {
 			if ( '' !== $term && preg_match( '/(^|[^a-z0-9])' . preg_quote( $term, '/' ) . '($|[^a-z0-9])/', $text ) ) {
 				return false;
@@ -231,11 +218,11 @@ class AEVF_Picker {
 	/**
 	 * Convert a video resource into what we store in post meta.
 	 *
-	 * @param array $v    Video resource.
-	 * @param int   $rank Position in search results.
+	 * @param array $v     Video resource.
+	 * @param array $topic Topic the video was matched against.
 	 * @return array
 	 */
-	public static function shape( array $v, $rank = 0 ) {
+	public static function shape( array $v, array $topic ) {
 		$s = isset( $v['snippet'] ) ? $v['snippet'] : array();
 		return array(
 			'id'       => (string) $v['id'],
@@ -244,12 +231,13 @@ class AEVF_Picker {
 			'category' => isset( $s['categoryId'] ) ? (string) $s['categoryId'] : '',
 			'views'    => isset( $v['statistics']['viewCount'] ) ? (int) $v['statistics']['viewCount'] : 0,
 			'duration' => self::duration_seconds( isset( $v['contentDetails']['duration'] ) ? $v['contentDetails']['duration'] : '' ),
-			'rank'     => (int) $rank,
+			'score'    => round( self::score( $v, $topic ), 2 ),
+			'thumb'    => isset( $s['thumbnails']['standard'] ) ? 'sddefault' : 'hqdefault',
 		);
 	}
 
 	/**
-	 * Topic profile from the dominant YouTube category of the top results.
+	 * Kind of topic, from the most common YouTube category of the best matches.
 	 *
 	 * @param array $pool Videos keyed by ID.
 	 * @return string gaming, music, film or general.
@@ -259,13 +247,8 @@ class AEVF_Picker {
 		foreach ( array_slice( $pool, 0, 10 ) as $v ) {
 			$counts[ $v['category'] ] = isset( $counts[ $v['category'] ] ) ? $counts[ $v['category'] ] + 1 : 1;
 		}
-		if ( empty( $counts ) ) {
-			self::$dominant = '';
-			return 'general';
-		}
 		arsort( $counts );
-		$top            = (string) key( $counts );
-		self::$dominant = $top;
+		$top = (string) key( $counts );
 		$map = array(
 			'20' => 'gaming',
 			'10' => 'music',
@@ -274,23 +257,6 @@ class AEVF_Picker {
 			'44' => 'film',
 		);
 		return isset( $map[ $top ] ) ? $map[ $top ] : 'general';
-	}
-
-	/**
-	 * Title words that mark the official video for a profile.
-	 *
-	 * @param string $profile Profile.
-	 * @return string[] All words must appear.
-	 */
-	private static function official_words( $profile ) {
-		switch ( $profile ) {
-			case 'gaming':
-			case 'film':
-				// Studios rarely write "official"; the real trailer is the most-viewed one.
-				return array( 'trailer' );
-			default:
-				return array( 'official' );
-		}
 	}
 
 	/**
@@ -304,27 +270,19 @@ class AEVF_Picker {
 	}
 
 	/**
-	 * Most-viewed relevant video, optionally requiring words in the title.
+	 * The official video: the most-watched match with "trailer" (games, films) or
+	 * "official" in its title. Studios rarely write "official" on a trailer.
 	 *
-	 * @param array    $pool     Videos.
-	 * @param string   $keywords Search terms.
-	 * @param string[] $exclude  IDs to skip.
-	 * @param string[] $require  Words that must be in the title.
+	 * @param array    $pool    Videos.
+	 * @param string[] $exclude IDs to skip.
+	 * @param string   $profile Profile.
 	 * @return array|null
 	 */
-	private static function best( array $pool, $keywords, array $exclude, array $require ) {
+	private static function official( array $pool, array $exclude, $profile ) {
+		$word = in_array( $profile, array( 'gaming', 'film' ), true ) ? 'trailer' : 'official';
 		$best = null;
 		foreach ( $pool as $id => $v ) {
-			if ( in_array( $id, $exclude, true ) || ! self::on_topic( $v, $keywords ) ) {
-				continue;
-			}
-			$title = strtolower( $v['title'] );
-			foreach ( $require as $word ) {
-				if ( false === strpos( $title, $word ) ) {
-					continue 2;
-				}
-			}
-			if ( null === $best || $v['views'] > $best['views'] ) {
+			if ( false !== stripos( $v['title'], $word ) && ! in_array( $id, $exclude, true ) && ( null === $best || $v['views'] > $best['views'] ) ) {
 				$best = $v;
 			}
 		}
@@ -332,59 +290,31 @@ class AEVF_Picker {
 	}
 
 	/**
-	 * Highest-ranked relevant video (search order).
+	 * Add the best remaining videos until there are enough. How well a video fits
+	 * counts most; views decide between videos that fit about equally well. Videos
+	 * that fit much worse than the best one are left out, even if that means fewer.
 	 *
-	 * @param array    $pool     Videos.
-	 * @param string   $keywords Search terms.
-	 * @param string[] $exclude  IDs to skip.
-	 * @return array|null
+	 * @param array    $picked  Videos picked so far, keyed by ID.
+	 * @param array    $pool    Videos to choose from.
+	 * @param int      $count   How many are wanted in total.
+	 * @param string[] $exclude IDs to skip.
+	 * @return array
 	 */
-	private static function first_relevant( array $pool, $keywords, array $exclude ) {
-		foreach ( $pool as $id => $v ) {
-			if ( ! in_array( $id, $exclude, true ) && self::on_topic( $v, $keywords ) ) {
-				return $v;
+	private static function fill( array $picked, array $pool, $count, array $exclude ) {
+		$least = 0.75 * max( array_merge( array( 0 ), wp_list_pluck( $pool, 'score' ) ) );
+		$pool  = array_filter(
+			array_diff_key( $pool, $picked, array_flip( $exclude ) ),
+			function ( $v ) use ( $least ) {
+				return $v['score'] >= $least;
 			}
-		}
-		return null;
-	}
-
-	/**
-	 * On topic: the title matches the keywords, or YouTube ranked it in its top five
-	 * and it is in the same YouTube category as most results. The second case covers
-	 * other names ("Grand Theft Auto VI" for "GTA 6") without letting a viral video
-	 * from another topic slip in.
-	 *
-	 * @param array  $v        Stored video.
-	 * @param string $keywords Search terms.
-	 * @return bool
-	 */
-	private static function on_topic( array $v, $keywords ) {
-		if ( self::relevant( $v['title'], $keywords ) ) {
-			return true;
-		}
-		return isset( $v['rank'] ) && (int) $v['rank'] < 5 && '' !== self::$dominant && self::$dominant === $v['category'];
-	}
-
-	/**
-	 * At least half the keywords (and at least one) appear in the video title.
-	 *
-	 * @param string $title    Video title.
-	 * @param string $keywords Search terms.
-	 * @return bool
-	 */
-	public static function relevant( $title, $keywords ) {
-		$title = function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $title, 'UTF-8' ) : strtolower( (string) $title );
-		$words = preg_split( '/[^\p{L}\p{N}]+/u', strtolower( (string) $keywords ), -1, PREG_SPLIT_NO_EMPTY );
-		if ( empty( $words ) ) {
-			return false;
-		}
-		$hits = 0;
-		foreach ( $words as $w ) {
-			if ( preg_match( '/(^|[^\p{L}\p{N}])' . preg_quote( $w, '/' ) . '($|[^\p{L}\p{N}])/u', $title ) ) {
-				++$hits;
+		);
+		uasort(
+			$pool,
+			function ( $a, $b ) {
+				return $b['score'] + log10( 1 + $b['views'] ) / 25 <=> $a['score'] + log10( 1 + $a['views'] ) / 25;
 			}
-		}
-		return $hits >= max( 1, (int) ceil( count( $words ) / 2 ) );
+		);
+		return $picked + array_slice( $pool, 0, max( 0, $count - count( $picked ) ), true );
 	}
 
 	/**

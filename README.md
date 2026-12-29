@@ -5,7 +5,7 @@
 <h1 align="center">Embedwise Video Embeds for YouTube</h1>
 
 <p align="center">
-  <strong>Relevant, safe YouTube videos placed through every article, picked automatically from the post title.</strong><br>
+  <strong>Relevant, safe YouTube videos placed through every article, matched to what the article is about.</strong><br>
   Readers get something to watch right where they'd leave, so they stay longer.
 </p>
 
@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php&logoColor=white" alt="PHP 7.4+">
   <img src="https://img.shields.io/badge/Tested%20up%20to-7.2-21759B?logo=wordpress&logoColor=white" alt="Tested up to 7.2">
   <img src="https://img.shields.io/badge/License-GPLv2%2B-3DA639?logo=gnu&logoColor=white" alt="License GPLv2+">
-  <img src="https://img.shields.io/badge/version-1.1.0-e11d48" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.2.0-e11d48" alt="Version 1.2.0">
 </p>
 
 <p align="center">
@@ -45,13 +45,13 @@
 
 Write a post called **"GTA 6: Everything We Know About the Release Date"** with three videos per post, and Embedwise will:
 
-1. Turn the title into search keywords: `gta 6 release date`.
+1. Work out the topic from the title and the article, and search for it.
 2. Work out that it's a gaming topic from what YouTube returns.
 3. Put **Rockstar's official trailer** in the first slot, even though its title says "Grand Theft Auto VI", not "GTA 6".
-4. Fill the other two slots with the **most-watched GTA 6 gameplay videos** from popular creators.
+4. Fill the other two slots with **GTA 6 gameplay videos** from popular creators.
 5. Space all three evenly through the article, between paragraphs.
 
-It does the same for every other topic. A recipe post gets the most relevant cooking video first, then the most-watched ones. A music post leads with the official video.
+It does the same for every other topic. A recipe post gets videos about that dish. A music post leads with the official video.
 
 Nothing is written into your post content. Videos are stored separately and added when the post is shown, so you can take them away again whenever you like.
 
@@ -73,9 +73,9 @@ Nothing is written into your post content. Videos are stored separately and adde
 
 **Smart picks**
 - 🎬 Official trailer or official video first, found by views, not by guessing titles
-- 🔥 Most-watched relevant videos for the remaining slots
+- 🔥 The best-fitting videos for the remaining slots, popular ones preferred
 - 🎮 Gameplay from popular creators for gaming posts
-- 🔑 Keywords from the title, or your Yoast SEO / Rank Math focus keyword
+- 🔑 Topic taken from the title, text and tags, or your Yoast SEO / Rank Math focus keyword
 - ✏️ Your own search keywords per post, from the editor sidebar
 - 🚫 Never the same video twice in one post
 
@@ -106,7 +106,7 @@ Nothing is written into your post content. Videos are stored separately and adde
 
 ```mermaid
 flowchart LR
-    A[Post title] --> B[Keywords<br/>filler words removed]
+    A[Title, text and tags] --> B[Topic<br/>names, main words, year]
     B --> C[YouTube search<br/>strict safe search]
     C --> D[Video details<br/>views, duration, rating]
     D --> E{Safe and<br/>on topic?}
@@ -114,9 +114,9 @@ flowchart LR
     E -- yes --> F{Topic}
     F -- Gaming / Film --> G[Slot 1: most-watched trailer]
     F -- Music --> H[Slot 1: official video]
-    F -- Anything else --> I[Slot 1: top relevant result]
-    G --> J[Other slots: most-watched gameplay]
-    H --> K[Other slots: most-watched relevant]
+    F -- Anything else --> I[Slot 1: best fit]
+    G --> J[Other slots: gameplay that fits best]
+    H --> K[Other slots: next best fits]
     I --> K
     style A fill:#1e293b,color:#fff,stroke:#334155
     style G fill:#e11d48,color:#fff,stroke:#be123c
@@ -127,15 +127,15 @@ flowchart LR
     style X fill:#64748b,color:#fff,stroke:#475569
 ```
 
-**Keywords.** The title is lowercased, years and filler words (`the`, `everything`, `best`, `guide`, `review` and so on) are dropped, and anything after ` | Site name` is cut off. If the post has a Yoast SEO or Rank Math focus keyword, that's used instead. You can also type keywords for any post.
+**Topic.** Embedwise takes the meaningful words of the title and weighs them by how much the article uses them. Names of brands, games and products count most, tags help, and words most of your titles share count as background only. If the post has a Yoast SEO or Rank Math focus keyword, that's used instead. You can also type keywords for any post.
 
-**Topic.** Embedwise looks at the YouTube category of the top results. Mostly Gaming means a gaming post, Music means a music post, Film & Animation or Trailers means a film post.
+**Kind of post.** Embedwise looks at the YouTube category of the best matches. Mostly Gaming means a gaming post, Music means a music post, Film & Animation or Trailers means a film post.
 
-**On topic.** A video is used only if its title contains at least half of the keywords, or YouTube ranked it in its top five *and* it's in the same category as most results. That second rule is what lets "Grand Theft Auto VI Trailer 1" count for "GTA 6", while a viral video from a different topic stays out.
+**On topic.** Each video gets a score for how much of the topic is in its title, with the description and tags as support. A single shared word isn't enough. Short forms count, so "Grand Theft Auto VI Trailer 1" fits "GTA 6", and a video about another year is left out. If the first search finds nothing that fits, a broader one is tried. If that fails too, the post gets no video.
 
-**Slot 1.** For games and films, it's the most-watched video with "trailer" in the title. Studios rarely put "official" in trailer titles, but the real trailer always has far more views than re-uploads and reactions. For music, it's the most-watched video with "official" in the title. For everything else, it's YouTube's top relevant result.
+**Slot 1.** For games and films, it's the most-watched match with "trailer" in the title. Studios rarely put "official" in trailer titles, but the real trailer always has far more views than re-uploads and reactions. For music, it's the most-watched match with "official" in the title. For everything else, it's the best fit.
 
-**The other slots.** Gaming posts get a second search for `<keywords> gameplay`, and the most-watched results fill the remaining slots. Other topics use the most-watched on-topic videos from the first search.
+**The other slots.** Gaming posts get another search for `<topic> gameplay`. After that the best-fitting videos fill the remaining slots. Views decide between videos that fit about equally well, and videos that fit much worse than the best one are left out.
 
 ## Where videos go
 
@@ -164,7 +164,9 @@ Shorts, live and upcoming streams, private, unlisted, unprocessed and non-embedd
 
 ## Removed-video checks
 
-Once a day, Embedwise rechecks videos it picked more than a week ago. This uses none of your daily searches. Anything deleted, made private, age-restricted or blocked from embedding is dropped, and the post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+Once a day, Embedwise rechecks videos it picked more than a week ago. This uses none of your daily searches. Anything deleted, made private, age-restricted or blocked from embedding is dropped, and so are videos that don't fit the article. The post is queued for a replacement. Titles and view counts are refreshed at the same time. Posts where nothing suitable was found get another try after 30 days.
+
+To run the same check right away, click **Check existing videos** on the dashboard. It works on the posts you choose, shows its progress and uses no searches. Poor picks go straight away, and replacements follow in the background.
 
 ## Bulk runs
 
@@ -205,7 +207,7 @@ How Embedwise keeps within it:
 - **Picks up by itself:** a paused run carries on after the refill, day after day, until it's finished.
 - **Search cache:** identical searches are reused for a week at no cost.
 
-With the defaults, a bulk run gets through roughly 30 to 85 old posts a day.
+With the defaults, a bulk run gets through roughly 20 to 85 old posts a day.
 
 Google has no way for a plugin to read your remaining quota, so Embedwise counts its own searches. If other sites share the same key, lower **Searches per day** in Settings.
 
@@ -217,7 +219,7 @@ Google has no way for a plugin to read your remaining quota, so Embedwise counts
 
 Embedwise gets its own **Embedwise** menu in wp-admin, with four tabs:
 
-- **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), searches left today with the refill countdown, the bulk options with their cost, and the Add, Stop and Remove buttons with a progress bar.
+- **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), searches left today with the refill countdown, the bulk options with their cost, and the Add, Stop, Check and Remove buttons with a progress bar.
 - **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, searches per day, new-post reserve and blocked words.
 - **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of how many searches each kind of post needs.
 - **About & support:** author details, links and Ko-fi.
@@ -269,7 +271,7 @@ Post meta used per post:
 
 | Meta key | Meaning |
 |---|---|
-| `_aevf_videos` | Picked videos: ID, title, channel, category, views, duration |
+| `_aevf_videos` | Picked videos: ID, title, channel, category, views, duration, match score, thumbnail size |
 | `_aevf_status` | `queued`, `done`, `existing`, `short`, `none`, `refill` or `error` |
 | `_aevf_checked` | When the videos were last picked or rechecked |
 | `_aevf_excluded` | Videos removed by hand, never picked again for this post |
@@ -279,6 +281,8 @@ Post meta used per post:
 | `_aevf_run` | Last bulk run that went over this post |
 
 Front-end markup is a `<figure class="aevf-video">` with a 16:9 `.aevf-frame`, so it's easy to restyle from your theme.
+
+The action `aevf_videos_changed` runs with the post ID whenever a post's videos change. Embedwise already clears that post in LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache, WP Fastest Cache and Cache Enabler; use the action to clear a CDN as well.
 
 ## FAQ
 
@@ -346,6 +350,17 @@ Ideas welcome in [Issues](https://github.com/gunjanjaswal/Embedwise-Video-Embeds
 Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPress coding standards, and escape all output.
 
 ## Changelog
+
+### 1.2.0
+- New "Check existing videos" button: compares the videos already on your posts with each article again, takes off the ones that don't fit and finds new ones in the background. Checking uses no searches.
+- Videos are matched to what the article is about, using its text, tags, names and year. If nothing fits, the post gets no video.
+- How well a video fits counts more than its views.
+- The daily check also replaces videos that don't fit.
+- New posts always go first when searches are running low.
+- Fixed a coloured band on hover and empty space above the video in themes that style buttons and images inside articles.
+- Fixed the first click doing nothing on sites that delay scripts for speed.
+- Fixed page caches showing old videos after a change.
+- Fixed Shorts of up to three minutes still being picked.
 
 ### 1.1.0
 - See how many free YouTube searches are left today and when they refill.

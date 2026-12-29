@@ -28,6 +28,7 @@
 	var start = $( 'aevf-bulk-start' );
 	var stop = $( 'aevf-bulk-stop' );
 	var remove = $( 'aevf-bulk-remove' );
+	var check = $( 'aevf-bulk-check' );
 	var status = $( 'aevf-bulk-status' );
 	var refill = $( 'aevf-refill' );
 	var scope = $( 'aevf-scope' );
@@ -102,6 +103,7 @@
 			removable = Number( res.data.removable );
 			start.textContent = cfg.i18n.add.replace( '%s', Number( res.data.posts ).toLocaleString() );
 			remove.textContent = cfg.i18n.remove.replace( '%s', removable.toLocaleString() );
+			check.textContent = cfg.i18n.check.replace( '%s', removable.toLocaleString() );
 			paint( res.data.stats );
 		} ).catch( function () {
 			quote.textContent = cfg.i18n.error;
@@ -122,6 +124,7 @@
 	function buttons( busy ) {
 		start.disabled = busy || ! cfg.hasKey;
 		remove.disabled = busy;
+		check.disabled = busy || ! cfg.hasKey;
 		stop.disabled = ! busy;
 	}
 
@@ -130,7 +133,7 @@
 		var done = Math.min( current.done, current.total );
 		var pct = current.total ? Math.round( ( 100 * done ) / current.total ) : 0;
 		progress.hidden = false;
-		$( 'aevf-progress-text' ).textContent = fill( 'add' === current.type ? cfg.i18n.adding : cfg.i18n.removing, done, current.total );
+		$( 'aevf-progress-text' ).textContent = fill( { add: cfg.i18n.adding, check: cfg.i18n.reviewing, remove: cfg.i18n.removing }[ current.type ], done, current.total );
 		$( 'aevf-progress-bar' ).style.width = pct + '%';
 		$( 'aevf-progress-track' ).setAttribute( 'aria-valuenow', pct );
 	}
@@ -179,7 +182,7 @@
 			abort.abort();
 		}, TIMEOUT );
 
-		post( 'add' === current.type ? 'bulk_step' : 'bulk_remove', current.data, abort.signal ).then( function ( res ) {
+		post( { add: 'bulk_step', check: 'bulk_check', remove: 'bulk_remove' }[ current.type ], current.data, abort.signal ).then( function ( res ) {
 			window.clearTimeout( slow );
 			window.clearTimeout( timeout );
 			if ( job !== current ) {
@@ -195,7 +198,7 @@
 				current.tries = 0;
 				current.moved = Date.now();
 			}
-			( 'add' === current.type ? added : removed )( current, res.data );
+			( { add: added, check: checked, remove: removed }[ current.type ] )( current, res.data );
 		} ).catch( function () {
 			window.clearTimeout( slow );
 			window.clearTimeout( timeout );
@@ -247,6 +250,19 @@
 		}
 	}
 
+	function checked( current, data ) {
+		current.data.since = data.since;
+		current.dropped = ( current.dropped || 0 ) + data.removed;
+		current.done += data.posts;
+		current.total = current.done + data.left;
+		draw( current );
+		if ( ! data.left || ! data.posts ) {
+			finish( current.dropped ? cfg.i18n.reviewed.replace( '%s', current.dropped.toLocaleString() ) : cfg.i18n.reviewedOk );
+		} else {
+			window.setTimeout( next, 100, current );
+		}
+	}
+
 	if ( start ) {
 		start.addEventListener( 'click', function () {
 			buttons( true );
@@ -281,6 +297,10 @@
 			if ( window.confirm( cfg.i18n.confirmRemove.replace( '%s', removable.toLocaleString() ) ) ) {
 				begin( 'remove', removable, 0, choices() );
 			}
+		} );
+
+		check.addEventListener( 'click', function () {
+			begin( 'check', removable, 0, choices() );
 		} );
 
 		retry.addEventListener( 'click', function () {

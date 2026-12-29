@@ -19,6 +19,8 @@ foreach ( array( 'aevf_process_queue', 'aevf_process_queue_soon', 'aevf_recheck'
 	wp_clear_scheduled_hook( $aevf_hook );
 }
 
+delete_transient( 'aevf_common_words' );
+
 // Cached YouTube searches.
 global $wpdb;
 $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_aevf\\_s\\_%' OR option_name LIKE '\\_transient\\_timeout\\_aevf\\_s\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
