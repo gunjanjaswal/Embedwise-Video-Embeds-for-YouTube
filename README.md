@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php&logoColor=white" alt="PHP 7.4+">
   <img src="https://img.shields.io/badge/Tested%20up%20to-7.2-21759B?logo=wordpress&logoColor=white" alt="Tested up to 7.2">
   <img src="https://img.shields.io/badge/License-GPLv2%2B-3DA639?logo=gnu&logoColor=white" alt="License GPLv2+">
-  <img src="https://img.shields.io/badge/version-1.2.0-e11d48" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/version-1.3.0-e11d48" alt="Version 1.3.0">
 </p>
 
 <p align="center">
@@ -220,7 +220,7 @@ Google has no way for a plugin to read your remaining quota, so Embedwise counts
 Embedwise gets its own **Embedwise** menu in wp-admin, with four tabs:
 
 - **Dashboard:** live counts (with videos, waiting, already had YouTube, too short, no match yet, errors), searches left today with the refill countdown, the bulk options with their cost, and the Add, Stop, Check and Remove buttons with a progress bar.
-- **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, searches per day, new-post reserve and blocked words.
+- **Settings:** API key with a "Test saved key" button, videos per post, words per video, categories, new-post automation, player options, searches per day, new-post reserve, news videos and blocked words.
 - **API key guide:** seven numbered steps with a button that opens each Google Cloud page, plus a table of how many searches each kind of post needs.
 - **About & support:** author details, links and Ko-fi.
 
@@ -263,6 +263,7 @@ The plugin's **Embedwise > API key guide** tab walks through this with a button 
 | Show caption | On | Video title and channel under each video. |
 | Searches per day | 100 | Most searches the plugin makes per day. Lower it if other sites share the key. |
 | Keep for new posts | 15 | Searches that bulk runs never touch. |
+| News videos | Off | Use news videos only from about 40 international channels in English. Developers can change the list with the `aevf_news_channels` filter. |
 | Blocked words | (empty) | Extra words that rule a video out. Adult terms are always blocked. |
 
 ## For developers
@@ -350,6 +351,9 @@ Ideas welcome in [Issues](https://github.com/gunjanjaswal/Embedwise-Video-Embeds
 Pull requests are welcome. Please keep PHP 7.4 compatibility, follow the WordPress coding standards, and escape all output.
 
 ## Changelog
+
+### 1.3.0
+- New "News videos" setting: use news videos only from about 40 international channels in English, such as BBC News, Reuters and CNN. Off by default, and videos that aren't news aren't affected.
 
 ### 1.2.0
 - New "Check existing videos" button: compares the videos already on your posts with each article again, takes off the ones that don't fit and finds new ones in the background. Checking uses no searches.

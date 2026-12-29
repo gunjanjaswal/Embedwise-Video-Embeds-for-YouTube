@@ -30,6 +30,7 @@ class AEVF_Settings {
 			'daily_searches'   => 100,
 			'reserve_searches' => 15,
 			'blocked_words'    => '',
+			'intl_news'        => 0,
 		);
 	}
 
@@ -89,6 +90,7 @@ class AEVF_Settings {
 		$out['daily_searches']   = min( 100000, max( 1, absint( isset( $in['daily_searches'] ) ? $in['daily_searches'] : 100 ) ) );
 		$out['reserve_searches'] = min( $out['daily_searches'] - 1, absint( isset( $in['reserve_searches'] ) ? $in['reserve_searches'] : 15 ) );
 		$out['blocked_words']   = isset( $in['blocked_words'] ) ? sanitize_textarea_field( $in['blocked_words'] ) : '';
+		$out['intl_news']       = empty( $in['intl_news'] ) ? 0 : 1;
 
 		return $out;
 	}

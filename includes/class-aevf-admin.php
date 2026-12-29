@@ -610,6 +610,13 @@ class AEVF_Admin {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row"><?php esc_html_e( 'News videos', 'embedwise-video-embeds-for-youtube' ); ?></th>
+					<td>
+						<label class="aevf-switch"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[intl_news]" value="1" <?php checked( $s['intl_news'] ); ?>> <?php esc_html_e( 'Only from international news channels in English', 'embedwise-video-embeds-for-youtube' ); ?></label>
+						<p class="description"><?php esc_html_e( 'News videos are used only from about 40 channels such as BBC News, Reuters, CNN, Al Jazeera English and The Economist. Local, regional and other-language news is skipped. Videos that are not news are not affected. For videos already on your posts, click "Check existing videos" on the dashboard after saving.', 'embedwise-video-embeds-for-youtube' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="aevf-blocked"><?php esc_html_e( 'Blocked words', 'embedwise-video-embeds-for-youtube' ); ?></label></th>
 					<td>
 						<textarea id="aevf-blocked" rows="3" class="large-text" name="<?php echo esc_attr( $name ); ?>[blocked_words]"><?php echo esc_textarea( $s['blocked_words'] ); ?></textarea>

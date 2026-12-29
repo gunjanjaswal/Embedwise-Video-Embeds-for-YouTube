@@ -5,7 +5,7 @@ Tags: youtube, video, embed, auto embed, engagement
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,7 @@ The first video is the official one when there is one. For a game or a film that
 * You can type your own search keywords for any post in the editor sidebar.
 * The same video is never added twice to one post.
 * Shorts, live streams, private, deleted and non-embeddable videos are skipped.
+* If you like, news videos can come only from international news channels in English.
 * Videos are only used when they are about the same thing as the article. If nothing fits, the post gets no video.
 
 = Placement that fits the article =
@@ -149,6 +150,9 @@ No. Searches run in the background or from the admin screen, never while a visit
 
 == Changelog ==
 
+= 1.3.0 =
+* New: a "News videos" setting. Turn it on to use news videos only from about 40 international channels in English, such as BBC News, Reuters and CNN. Off by default. Videos that are not news are not affected.
+
 = 1.2.0 =
 * New: "Check existing videos" compares the videos already on your posts with each article again, takes off the ones that do not fit and finds new ones in the background. Checking uses no searches.
 * Improved: videos are matched to what the article is about, using its text, tags, names and year, not only the first words of the title. If nothing fits, the post gets no video.
@@ -175,6 +179,9 @@ No. Searches run in the background or from the admin screen, never while a visit
 * First release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Adds an option to use news videos only from international news channels in English.
 
 = 1.2.0 =
 Much better matching, a "Check existing videos" button that replaces poor picks, and fixes for the player's look and first click.

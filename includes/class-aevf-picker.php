@@ -13,6 +13,55 @@ if ( ! defined( 'ABSPATH' ) ) {
 class AEVF_Picker {
 
 	/**
+	 * International news channels in English, by channel ID so lookalikes do not pass.
+	 *
+	 * @var string[]
+	 */
+	private static $news_channels = array(
+		'UC16niRr50-MSBwiO3YDb3RA', // BBC News.
+		'UCQXHTFnQYFTqN0MqmNh9EIA', // BBC World Service.
+		'UChqUTb7kYRX8-EiaN3XFrSQ', // Reuters.
+		'UC52X5wxOL_s5yw0dQk7NtgA', // Associated Press.
+		'UCupvZG-5ko_eiXAupbDfxWw', // CNN.
+		'UCvJJ_dzjViJCoLf5uKUTwoA', // CNBC.
+		'UCrp_UI8XtuYfpiqluWLD7Lw', // CNBC Television.
+		'UCNye-wNBqNL5ZzHSJj3l8Bg', // Al Jazeera English.
+		'UCknLrEdhRCp1aegoMqRaCZg', // DW News.
+		'UCW39zufHfsuGgpLviKh297Q', // DW Documentary.
+		'UCQfwfsi5VrQ8yKZ-UWmAEFg', // FRANCE 24 English.
+		'UCSrZ3UV4jOidv8ppoVuvW9Q', // Euronews.
+		'UCoMdktPbSTixAyNGwb-UYkQ', // Sky News.
+		'UCTrQ7HXWRRxr7OsOtodr2_w', // Channel 4 News.
+		'UCFQgi22Ht00CpaOQLtvZx2A', // ITV News.
+		'UCIRYBXDze5krPDzAEOxFGVA', // Guardian News.
+		'UCHpw8xwDNhU9gdohEcJu4aA', // The Guardian.
+		'UCshwRhftzkiov5wKR7M_LsQ', // The Independent.
+		'UC0p5jTq6Xx_DosDFxVXnWaQ', // The Economist.
+		'UCoUxsWakJucWg46KW5RsvPw', // Financial Times.
+		'UCIALMKvObZNtJ6AmdCLP7Lg', // Bloomberg Television.
+		'UCUMZ7gohGI9HcU9VNsr2FJQ', // Bloomberg Originals.
+		'UCeY0bbntWzzVIaj2z3QigXg', // NBC News.
+		'UCBi2mrWuNuyYy4gbM6fU18Q', // ABC News (US).
+		'UC8p1vwvWtl6T73JiExfWs1g', // CBS News.
+		'UCsN32BtMd0IoByjJRNF12cw', // 60 Minutes.
+		'UC6ZFN9Tx6xh-skXCuRHCDpQ', // PBS NewsHour.
+		'UCJnS2EsPfv46u1JR8cnD0NA', // NPR.
+		'UCHd62-u_v4DvJ8TCFtpi4GA', // Washington Post.
+		'UCK7tptUDHh-RYDsdxO1-5QQ', // The Wall Street Journal.
+		'UCqnbDFdCpuN8CMEg0VuEBqA', // The New York Times.
+		'UC8Su5vZCXWRag13H53zWVwA', // TIME.
+		'UCmh7afBz-uWwOSSNTqUBAhg', // Forbes.
+		'UCcyq283he07B7_KUX07mmtA', // Business Insider.
+		'UCLXo7UDZvByw2ixzpQCufnA', // Vox.
+		'UCuFFtHWoLl5fauMMD5Ww2jA', // CBC News.
+		'UChLtXXpo4Ge1ReTEboVvTDg', // Global News.
+		'UCVgO39Bk5sMo66-6o6Spn6Q', // ABC News (Australia).
+		'UC83jt4dlz1Gjl58fzQrrKZg', // CNA.
+		'UC_Lnb8ZHqqgLbp-7hltuT9w', // CNA Insider.
+		'UCSPEjw8F2nQDtmUKPFNF7_A', // NHK WORLD-JAPAN.
+	);
+
+	/**
 	 * Terms that rule a video out. Strict safe search does most of the work; this is a second net.
 	 *
 	 * @var string[]
@@ -197,12 +246,38 @@ class AEVF_Picker {
 		if ( $seconds <= 3 * MINUTE_IN_SECONDS && preg_match( '/#[a-z]*shorts?\b/', $text ) ) {
 			return false; // Shorts can run for up to three minutes.
 		}
+		if ( AEVF_Settings::get( 'intl_news' ) && ! self::is_allowed_news( $snippet ) ) {
+			return false;
+		}
 		foreach ( self::blocked_terms() as $term ) {
 			if ( '' !== $term && preg_match( '/(^|[^a-z0-9])' . preg_quote( $term, '/' ) . '($|[^a-z0-9])/', $text ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * For sites that only want international news in English: false for a news video
+	 * from any other channel. Videos that are not news always pass.
+	 *
+	 * @param array $snippet Video snippet.
+	 * @return bool
+	 */
+	private static function is_allowed_news( array $snippet ) {
+		$channel = isset( $snippet['channelTitle'] ) ? $snippet['channelTitle'] : '';
+		$is_news = isset( $snippet['categoryId'] ) && '25' === (string) $snippet['categoryId'];
+		if ( ! $is_news && ! preg_match( '/news|khabar|samachar|aaj ?tak/i', $channel ) ) {
+			return true;
+		}
+		$audio = isset( $snippet['defaultAudioLanguage'] ) ? strtolower( $snippet['defaultAudioLanguage'] ) : 'en';
+		/**
+		 * Filters the channels that may be used for news when only international news in English is allowed.
+		 *
+		 * @param string[] $channels YouTube channel IDs.
+		 */
+		$allowed = (array) apply_filters( 'aevf_news_channels', self::$news_channels );
+		return 0 === strpos( $audio, 'en' ) && isset( $snippet['channelId'] ) && in_array( $snippet['channelId'], $allowed, true );
 	}
 
 	/**
